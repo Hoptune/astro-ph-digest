@@ -6,6 +6,8 @@ on:
     paths:
       - collect_arxiv.py
       - test_collect_arxiv.py
+      - store_ingest.py
+      - test_store_ingest.py
       - .github/workflows/collect-arxiv.yml
   schedule:
     - cron: '40 0 * * 1-5'
@@ -31,27 +33,7 @@ jobs:
         run: |
           test -s PROJECT_SPEC.md
           python -m pip install 'beautifulsoup4>=4.12,<5' 'lxml>=5,<7' 'html5lib>=1.1,<2'
-          python -m unittest -v test_collect_arxiv.py
+          python -m unittest -v test_collect_arxiv.py test_store_ingest.py
           python collect_arxiv.py
-      - name: Store verified official metadata on separate ingestion branch
-        shell: bash
-        run: |
-          set -euo pipefail
-          cp -a ingest "$RUNNER_TEMP/arxiv-ingest"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git ls-remote --exit-code --heads origin arxiv-ingest >/dev/null; then
-            git fetch origin refs/heads/arxiv-ingest
-            git switch --detach FETCH_HEAD
-          else
-            git switch --orphan arxiv-ingest
-          fi
-          mkdir -p ingest
-          cp -a "$RUNNER_TEMP/arxiv-ingest/." ingest/
-          git add ingest
-          if git diff --cached --quiet; then
-            echo "Ingestion metadata unchanged."
-            exit 0
-          fi
-          git commit -m "Collect official arXiv announcement metadata"
-          git push origin HEAD:refs/heads/arxiv-ingest
+      - name: Store verified official metadata in isolated worktree
+        run: python store_ingest.py
