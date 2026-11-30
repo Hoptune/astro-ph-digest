@@ -2,5 +2,5 @@
   "owner": "Hoptune",
   "feedbackRepo": "Hoptune/astro-ph-feedback",
   "feedbackIssue": 1,
-  "authBase": null
+  "authBase": "https://auth.zwshao.com"
 }
