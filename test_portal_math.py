@@ -44,12 +44,14 @@ def main():
             # Fixture is mock-only, never published as a real report.
             archive_url="https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/"
             sample={"date":"2026-11-25","provider":"deepseek","model":"deepseek-flash","run_id":12345,"coverage":{"scope":"standard"},"summary":"Mock alternative report","highlights":[],"papers":[]}
-            page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[{"date":"2026-11-25","model":"deepseek-flash","run_id":12345,"scope":"standard","paper_count":0}]}))
+            page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[{"date":"2026-11-25","model":"deepseek-flash","run_id":12345,"scope":"standard","paper_count":0},{"date":"2026-11-25","model":"deepseek-flash","run_id":12344,"scope":"standard","paper_count":0}]}))
             page.route(archive_url+"2026-11-25/deepseek-flash/12345.json",lambda route:route.fulfill(json=sample))
+            page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-11-26"]}))
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
             expect(page.locator("#provider")).to_have_value("gpt")
             page.locator("#date").select_option("2026-11-25")
             expect(page.locator("#provider")).to_have_value("deepseek:12345")
+            expect(page.locator("#provider option")).to_have_count(1)
             expect(page.locator("#summary .summary-text")).to_contain_text("Mock alternative report")
             expect(page.locator("#summary")).to_contain_text("DeepSeek Flash")
             page.locator("#date").select_option("2026-11-26")
