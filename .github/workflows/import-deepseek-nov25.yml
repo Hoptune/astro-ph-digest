@@ -1,47 +1,79 @@
-name: Import completed November 25 DeepSeek report
+name: Archive completed DeepSeek reports
 on:
+  workflow_run:
+    workflows: ["Generate DeepSeek alternative digest"]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
     paths:
       - .github/workflows/import-deepseek-nov25.yml
   workflow_dispatch:
+    inputs:
+      run_id:
+        description: Successful DeepSeek run ID to import
+        required: true
+        default: '46360458560'
+        type: string
 permissions:
   contents: write
   actions: read
 concurrency:
-  group: deepseek-manual
+  group: deepseek-archive
   cancel-in-progress: false
 jobs:
   import:
-    if: github.repository == 'Hoptune/astro-ph-digest' && github.actor == 'Hoptune' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Hoptune/astro-ph-digest' && ((github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.actor.login == 'Hoptune' && github.event.workflow_run.head_repository.full_name == 'Hoptune/astro-ph-digest') || (github.event_name != 'workflow_run' && github.actor == 'Hoptune' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: main
           persist-credentials: false
       - uses: actions/checkout@v4
         with:
           ref: deepseek-reports
           path: archive
       - name: Verify original owner-requested run
+        id: verified
         env:
           GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id || '46360458560' }}
         run: |
-          gh api repos/Hoptune/astro-ph-digest/actions/runs/46360458560 --jq '.conclusion == "success" and .actor.id == 37148006 and .event == "workflow_dispatch" and .head_branch == "main" and (.path | startswith(".github/workflows/deepseek-alternative.yml"))' | grep -Fx true
+          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/Hoptune/astro-ph-digest/actions/runs/$RUN_ID" > run.json
+          python - <<'PY'
+          import json, os, re
+          r=json.load(open("run.json"))
+          assert r["conclusion"]=="success" and r["actor"]["id"]==37148006 and r["event"]=="workflow_dispatch" and r["head_branch"]=="main" and r["head_repository"]["full_name"]=="Hoptune/astro-ph-digest"
+          assert r["path"].split("@",1)[0]==".github/workflows/deepseek-alternative.yml"
+          match=re.fullmatch(r"DeepSeek · (\d{4}-\d{2}-\d{2}) · (deepseek-flash|deepseek-v4-pro)(?: · standard)?",r["display_title"])
+          assert match
+          with open(os.environ["GITHUB_OUTPUT"],"a") as out:
+              print("run_id="+str(r["id"]),file=out)
+              print("date="+match[1],file=out)
+              print("model="+match[2],file=out)
+          PY
       - uses: actions/download-artifact@v4
         with:
           name: deepseek-alternative-digest
-          run-id: 46360458560
+          run-id: ${{ steps.verified.outputs.run_id }}
           github-token: ${{ github.token }}
           path: generated
-      - name: Import legacy report without calling DeepSeek
+      - name: Import validated report without calling DeepSeek
+        env:
+          RUN_ID: ${{ steps.verified.outputs.run_id }}
+          DATE: ${{ steps.verified.outputs.date }}
+          MODEL: ${{ steps.verified.outputs.model }}
         run: |
-          python archive_deepseek.py --root archive --report generated/digest.json --date 2026-11-25 --model deepseek-flash --run-id 46360458560 --legacy-nov25
+          args=()
+          if [[ "$RUN_ID" == 46360458560 ]]; then args+=(--legacy-nov25); fi
+          python archive_deepseek.py --root archive --report generated/digest.json --date "$DATE" --model "$MODEL" --run-id "$RUN_ID" "${args[@]}"
           git -C archive config user.name 'github-actions[bot]'
           git -C archive config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git -C archive add -- deepseek/
           if ! git -C archive diff --cached --quiet; then
-            git -C archive commit -m "Import verified November 25 DeepSeek report"
+            git -C archive commit -m "Archive DeepSeek run $RUN_ID"
             git -C archive push origin HEAD:refs/heads/deepseek-reports
           fi
