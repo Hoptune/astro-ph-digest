@@ -8,8 +8,56 @@ async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)th
 function disconnect(){epoch++;sessionConnected=false;votes.clear();follows.clear();likedOnly=false;$('liked').setAttribute('aria-pressed','false');render()}
 function authBase(){if(!cfg?.authBase)return '';try{const u=new URL(cfg.authBase);return u.origin==='https://auth.zwshao.com'&&u.pathname==='/'?u.origin:''}catch{return ''}}
 function connected(){return sessionConnected}
-function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking}
-async function sessionApi(path,opts={}){const base=authBase();if(!base)throw Error('GitHub sign-in is not configured');const r=await fetch(base+path,{...opts,credentials:'include',cache:'no-store',headers:{...(opts.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){const e=Error('Authentication service HTTP '+r.status);e.status=r.status;throw e}return r.json()}
+function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;updateDeepseek()}
+async function sessionApi(path,opts={}){const base=authBase();if(!base)throw Error('GitHub sign-in is not configured');const r=await fetch(base+path,{...opts,credentials:'include',cache:'no-store',headers:{...(opts.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){let message='Authentication service HTTP '+r.status;try{const data=await r.json();if(typeof data.error==='string')message=data.error}catch{}const e=Error(message);e.status=r.status;throw e}return r.json()}
+
+let deepseekBusy=false,deepseekTimer=null,deepseekPendingUntil=0,deepseekActive=false;
+function updateDeepseek(){
+  const panel=$('deepseek-panel');if(!panel)return;
+  panel.hidden=!connected();
+  $('deepseek-toggle').hidden=!connected();
+  if(!connected()){panel.open=false;clearTimeout(deepseekTimer);deepseekTimer=null;deepseekPendingUntil=0;deepseekActive=false;$('deepseek-runs').replaceChildren();$('deepseek-status').textContent='';$('deepseek-result').hidden=true}
+  $('deepseek-submit').disabled=deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil;
+}
+function deepseekError(e){if(e.status===401){disconnect();status('Please sign in again.');return} $('deepseek-status').textContent=e.message}
+async function refreshDeepseek(){
+  clearTimeout(deepseekTimer);deepseekTimer=null;
+  if(!connected()||!$('deepseek-panel').open)return;
+  const e=epoch;
+  try{
+    const result=await sessionApi('/deepseek/runs');
+    if(e!==epoch||!connected())return;
+    const runs=Array.isArray(result.runs)?result.runs:[];
+    deepseekActive=runs.some(r=>r.status!=='completed');
+    const list=$('deepseek-runs');list.replaceChildren();
+    for(const run of runs){
+      if(!Number.isSafeInteger(run.id)||run.id<=0)continue;
+      const li=node('li'),a=node('a',run.title||'DeepSeek alternative');a.href='https://github.com/Hoptune/astro-ph-digest/actions/runs/'+run.id;a.target='_blank';a.rel='noopener noreferrer';
+      const label=run.status==='completed'?(run.conclusion==='success'?'Completed · View result':run.conclusion||'Completed'):(run.status==='in_progress'?'Running':run.status==='queued'?'Queued':run.status);
+      li.append(a,node('span',' · '+label,'muted'));list.append(li);
+    }
+    if(!runs.length)list.append(node('li','No recent DeepSeek runs.','muted'));
+    if(deepseekActive||Date.now()<deepseekPendingUntil)deepseekTimer=setTimeout(refreshDeepseek,10000);
+  }catch(err){if(e===epoch&&connected())deepseekError(err)}
+  finally{if(e===epoch)updateDeepseek()}
+}
+async function startDeepseek(event){
+  event.preventDefault();
+  if(!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil)return;
+  const date=$('deepseek-date').value,model=$('deepseek-model').value,e=epoch;
+  if(!date||!['deepseek-flash','deepseek-v4-pro'].includes(model))return;
+  deepseekBusy=true;deepseekPendingUntil=Date.now()+60000;updateDeepseek();
+  $('deepseek-status').textContent='Submitting request…';$('deepseek-result').hidden=true;
+  try{
+    const data=await sessionApi('/deepseek/dispatch',{method:'POST',body:JSON.stringify({date,model})});
+    if(e!==epoch||!connected())return;
+    if(!data.accepted)throw Error('GitHub did not confirm acceptance. Check recent runs before retrying.');
+    $('deepseek-status').textContent='Request accepted by GitHub. The GPT archive is unchanged.';
+    const a=$('deepseek-result');a.href=Number.isSafeInteger(data.id)&&data.id>0?'https://github.com/Hoptune/astro-ph-digest/actions/runs/'+data.id:'https://github.com/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml';a.hidden=false;
+  }catch(err){if(e===epoch&&connected())deepseekError(err)}
+  finally{if(e===epoch){deepseekBusy=false;updateDeepseek();refreshDeepseek()}else deepseekBusy=false}
+}
+
 async function restoreSession(){if(!authBase()){accountChecking=false;updateAccount();return;}const e=epoch;try{const data=await sessionApi('/session');if(e!==epoch)return;if(!data.connected||key(data.login)!==key(cfg.owner))throw Error('Owner session verification failed');sessionConnected=true;votes=new Map(data.votes);follows=new Map(data.follows);render()}catch(err){if(e===epoch&&err.status!==401)status('GitHub sign-in unavailable. Please try again.')}finally{accountChecking=false;updateAccount()}}
 async function signOut(){if(busy||!connected())return;busy=true;updateAccount();try{await sessionApi('/logout',{method:'POST',body:'{}'});disconnect();status('Signed out.')}catch{status('Could not end the server session. Try signing out again.')}finally{busy=false;render()}}
 async function save(payload,apply){if(!connected()){status('Sign in to save feedback.');return}if(busy)return;const e=epoch;busy=true;render();try{await sessionApi('/feedback',{method:'POST',body:JSON.stringify(payload)});if(e===epoch){apply();status('Feedback saved privately.')}}catch(err){if(e===epoch){if(err.status===401)disconnect();status('Feedback not saved: '+err.message)}}finally{busy=false;render()}}
@@ -124,5 +172,5 @@ function render(){
   if(!items.length)out.append(node('p',q||area?'No papers match these filters.':'No papers to show.','empty'));
 }
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
-$('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');load().catch(e=>status(e.message))};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
+$('deepseek-toggle').onclick=()=>{if(!connected())return;const panel=$('deepseek-panel');panel.open=!panel.open;panel.hidden=false;$('deepseek-toggle').setAttribute('aria-expanded',String(panel.open));if(panel.open){if(!$('deepseek-date').value)$('deepseek-date').value=$('date').value||'';refreshDeepseek();$('deepseek-date').focus()}else{clearTimeout(deepseekTimer);deepseekTimer=null}};$('deepseek-form').onsubmit=startDeepseek;$('deepseek-refresh').onclick=refreshDeepseek;$('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');load().catch(e=>status(e.message))};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
 (async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}dates=(await json('reports/index.json')).dates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse();for(const d of dates){const o=node('option',fmtDate(d,'short'));o.value=d;$('date').append(o)}await load();await restoreSession()}catch(e){accountChecking=false;updateAccount();status('Could not load portal: '+e.message)}})();
