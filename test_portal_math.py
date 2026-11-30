@@ -32,6 +32,8 @@ def main():
             page.route("https://auth.zwshao.com/logout",mock_logout)
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
             expect(page.locator("#date option[value='2026-11-26']")).to_have_count(1,timeout=30000)
+            expect(page.locator("#date option[value^=preview]")).to_have_count(0)
+            expect(page.locator("#date")).not_to_contain_text("Historical test")
             page.locator("#date").select_option("2026-11-26")
             page.locator("#search").fill("Small-scale priors for large-scale cosmology")
             card=page.locator("#papers article")
