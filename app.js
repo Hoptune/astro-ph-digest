@@ -44,12 +44,12 @@ async function refreshDeepseek(){
 async function startDeepseek(event){
   event.preventDefault();
   if(!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil)return;
-  const date=$('deepseek-date').value,model=$('deepseek-model').value,scope=$('deepseek-scope').value,e=epoch;
-  if(!date||!['deepseek-flash','deepseek-v4-pro'].includes(model)||!['new','standard','extended'].includes(scope))return;
+  const date=$('deepseek-date').value,model=$('deepseek-model').value,e=epoch;
+  if(!date||!['deepseek-flash','deepseek-v4-pro'].includes(model))return;
   deepseekBusy=true;deepseekPendingUntil=Date.now()+60000;updateDeepseek();
   $('deepseek-status').textContent='Submitting request…';$('deepseek-result').hidden=true;
   try{
-    const data=await sessionApi('/deepseek/dispatch',{method:'POST',body:JSON.stringify({date,model,scope})});
+    const data=await sessionApi('/deepseek/dispatch',{method:'POST',body:JSON.stringify({date,model})});
     if(e!==epoch||!connected())return;
     if(!data.accepted)throw Error('GitHub did not confirm acceptance. Check recent runs before retrying.');
     $('deepseek-status').textContent='Request accepted by GitHub. The GPT archive is unchanged.';
