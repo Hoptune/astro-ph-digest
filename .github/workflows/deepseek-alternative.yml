@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       date:
-        description: Verified arXiv announcement date (YYYY-MM-DD)
+        description: ArXiv announcement date (YYYY-MM-DD)
         required: true
         type: string
       model:
@@ -24,7 +24,7 @@ jobs:
   alternative:
     if: github.repository == 'Hoptune/astro-ph-digest' && github.actor == 'Hoptune' && github.triggering_actor == 'Hoptune' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
@@ -37,6 +37,13 @@ jobs:
           ref: arxiv-ingest
           path: official-input
           persist-credentials: false
+      - name: Recover official historical listing if needed
+        env:
+          ANNOUNCEMENT_DATE: ${{ inputs.date }}
+        run: |
+          python -m pip install 'beautifulsoup4>=4.12,<5'
+          python -m unittest -v test_recover_arxiv_date.py
+          python recover_arxiv_date.py --date "$ANNOUNCEMENT_DATE" --root official-input
       - name: Generate separate alternative draft
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
