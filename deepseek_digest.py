@@ -51,6 +51,12 @@ def load_batch(root, date):
         require(isinstance(p["authors"],list) and p["authors"] and all(isinstance(a,str) and a.strip() for a in p["authors"]), "Missing original authors")
     return m,rows
 
+class ProviderFailure(RuntimeError):
+    """Only internally constructed, safe diagnostic codes."""
+    def __init__(self, code, retryable=False):
+        self.code, self.retryable = code, retryable
+        super().__init__(code)
+
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
@@ -60,20 +66,39 @@ def call_api(model,key,task,data):
     req = urllib.request.Request("https://api.deepseek.com/chat/completions",data=body,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
     opener = urllib.request.build_opener(NoRedirect())
     for attempt in range(3):
+        delay = 2**attempt
         try:
             with opener.open(req,timeout=180) as res:
                 answer = json.load(res)
             choice = answer["choices"][0]
-            require(choice["finish_reason"]=="stop","Incomplete DeepSeek response")
-            return json.loads(choice["message"]["content"])
+            if choice["finish_reason"] != "stop":
+                raise ProviderFailure("response-truncated" if choice["finish_reason"] == "length" else "response-not-complete", True)
+            content = choice["message"]["content"]
+            if not isinstance(content,str) or not content.strip():
+                raise ProviderFailure("empty-response", True)
+            try:
+                return json.loads(content)
+            except ValueError:
+                raise ProviderFailure("invalid-json", True) from None
         except urllib.error.HTTPError as e:
-            if e.code not in (429,500,502,503,504) or attempt==2:
-                raise RuntimeError("DeepSeek HTTP "+str(e.code)) from None
-        except (TimeoutError, urllib.error.URLError, ValueError, KeyError, TypeError, IndexError):
-            if attempt==2:
-                raise RuntimeError("DeepSeek network or JSON response failure") from None
-        time.sleep(2**attempt)
-    raise RuntimeError("DeepSeek retries exhausted")
+            failure=ProviderFailure("http-"+str(e.code), e.code in (408,429,500,502,503,504))
+            retry_after=e.headers.get("Retry-After","") if e.headers else ""
+            if retry_after.isdigit():
+                delay=max(delay,int(retry_after))
+            if delay>120:
+                raise ProviderFailure("server-requested-long-backoff") from None
+        except ProviderFailure as e:
+            failure=e
+        except (TimeoutError, urllib.error.URLError, OSError):
+            failure=ProviderFailure("network-or-timeout",True)
+        except (ValueError,KeyError,TypeError,IndexError):
+            failure=ProviderFailure("invalid-api-envelope",True)
+        if not failure.retryable or attempt==2:
+            raise failure from None
+        print(f"DeepSeek retry {attempt+1}/2: {failure.code}",flush=True)
+        time.sleep(delay)
+    raise ProviderFailure("retry-exhausted")
+
 
 BATCH_TASK = """Screen EVERY record. Return JSON {"decisions":[{"id":"exact input ID","include":false},{"id":"exact input ID","include":true,"section":"one allowed section","topics":["topic"],"topic_score":8,"novelty_score":8,"usefulness_score":8,"narrative":"scientific brief"}]}. Exactly one decision per input ID; include all materially relevant work, no fixed quota. Allowed sections: """+", ".join(SECTIONS)
 def merge_decisions(rows, answer):
@@ -107,16 +132,44 @@ def validate_highlights(value,papers):
         require(isinstance(ids,list) and ids and len(set(ids))==len(ids) and all(i in valid for i in ids),"Invalid highlight references")
     return highlights
 
+# Only fixed codes are printed. Never log model output or arbitrary exception text.
+def validated_response(ask,task,data,validate,label):
+    for attempt in range(3):
+        try:
+            answer=ask(task,data)
+            return validate(answer)
+        except ProviderFailure as e:
+            if not e.retryable:
+                raise ProviderFailure(label+":"+e.code) from None
+            # Transport already retried three times; avoid multiplying API retries.
+            raise ProviderFailure(label+":"+e.code, e.code in ("response-truncated","response-not-complete","empty-response","invalid-json","invalid-api-envelope")) from None
+        except (ValueError,KeyError,TypeError,IndexError,AttributeError):
+            print(f"{label}: schema validation failed (attempt {attempt+1}/3)",flush=True)
+            if attempt==2:
+                raise ProviderFailure(label+":schema-validation",True) from None
+    raise ProviderFailure(label+":retry-exhausted")
+
+def screen_chunk(rows,ask,start):
+    label=f"records-{start+1}-{start+len(rows)}"
+    data=[{k:p[k] for k in ("id","title","abstract","subjects","kind")} for p in rows]
+    try:
+        return validated_response(ask,BATCH_TASK,data,lambda answer:merge_decisions(rows,answer),label)
+    except ProviderFailure as e:
+        if not e.retryable or len(rows)==1:
+            raise
+        middle=len(rows)//2
+        print(f"{label}: splitting into {middle} and {len(rows)-middle} records after validation failure",flush=True)
+        return screen_chunk(rows[:middle],ask,start)+screen_chunk(rows[middle:],ask,start+middle)
+
 def generate(root,date,model,ask):
     m,rows=load_batch(root,date)
     selected=[]
     for start in range(0,len(rows),12):
         chunk=rows[start:start+12]
-        data=[{k:p[k] for k in ("id","title","abstract","subjects","kind")} for p in chunk]
-        selected.extend(merge_decisions(chunk,ask(BATCH_TASK,data)))
+        selected.extend(screen_chunk(chunk,ask,start))
         print(f"Screened {min(start+12,len(rows))}/{len(rows)} records",flush=True)
     selected.sort(key=lambda p:-p["score"])
-    highlights=validate_highlights(ask('Return JSON {"highlights":[{"text":"concise scientific highlight","paper_ids":["exact selected ID"]}]}. 3–6 highlights where warranted, with one or multiple directly relevant IDs each. No extra commentary.',[{k:p[k] for k in ("id","title","narrative","score")} for p in selected]),selected) if selected else []
+    highlights=validated_response(ask,'Return JSON {"highlights":[{"text":"concise scientific highlight","paper_ids":["exact selected ID"]}]}. 3–6 highlights where warranted, with one or multiple directly relevant IDs each. No extra commentary.',[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:validate_highlights(answer,selected),'highlights') if selected else []
     historical=m.get("coverage_mode")=="historical-recent"
     limitation=m.get("coverage_limitation","") if historical else ""
     return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"method":("Verified dated recent-list records; every recovered record screened. "+limitation if historical else "Verified archived official abstracts; every record screened. No full-text review.")},"summary":f"{len(rows)} unique records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"DeepSeek editorial scores; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
@@ -135,6 +188,8 @@ def main():
         result=generate(args.ingest_root,args.date,args.model,lambda task,data:call_api(args.model,key,task,data))
         args.out.parent.mkdir(parents=True,exist_ok=True)
         args.out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
+    except ProviderFailure as e:
+        raise SystemExit("Alternative generation failed: "+e.code+". No report published.") from None
     except (ValueError,RuntimeError,KeyError,TypeError,FileNotFoundError) as e:
         # Do not print model response bodies, secrets, or arbitrary exception details.
         raise SystemExit("Alternative generation failed; verify dated ingestion, API access and JSON schema. No report published.") from None
