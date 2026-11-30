@@ -17,6 +17,7 @@ function cookies(r,name){return r.headers.getSetCookie().find(s=>s.startsWith(na
 function stub(t,{owner='Hoptune',privateRepo=true}={}){
   let exchanges=0,posts=[],comments=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    assert.equal(opts.redirect,"manual","Use Cloudflare-compatible redirect mode without forwarding credentials");
     const u=new URL(url);
     const reply=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
     if(u.origin==='https://github.com'&&u.pathname==='/login/oauth/access_token'){
@@ -103,3 +104,7 @@ test('unauthenticated requests and untrusted origins cannot read feedback',async
 test('missing client secret has safe diagnostic and no session',async()=>{const {env,sql}=setup();delete env.GITHUB_CLIENT_SECRET;const l=await login(env);assert.equal(l.response.status,400);assert.match(await l.response.text(),/Diagnostic: missing-client-secret/);assert.equal(l.session,'');sql.close()});
 test('incorrect GitHub credentials expose only fixed diagnostic',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({error:'incorrect_client_credentials',error_description:'sensitive mock detail'})));const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: incorrect-client-credentials/);assert.ok(!body.includes('sensitive mock detail'));assert.equal(l.session,'');sql.close()});
 test('session encryption configuration error has fixed diagnostic',async t=>{stub(t);const {env,sql}=setup();env.SESSION_ENCRYPTION_KEY='bad';const l=await login(env);assert.match(await l.response.text(),/Diagnostic: session-encryption/);assert.equal(l.session,'');sql.close()});
+
+test('unexpected OAuth redirects are rejected without forwarding credentials',async t=>{const {env,sql}=setup();let calls=0;t.mock.method(globalThis,'fetch',async(url,opts)=>{calls++;assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://untrusted.example/'}})});const l=await login(env);assert.match(await l.response.text(),/Diagnostic: token-unexpected-redirect/);assert.equal(calls,1);assert.equal(l.session,'');sql.close()});
+test('network failure gets distinct safe diagnostic',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>{throw new Error('private error detail')});const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: token-network/);assert.ok(!body.includes('private error detail'));sql.close()});
+test('non-JSON upstream HTTP error is safely identified',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>new Response('private response',{status:403}));const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: token-non-json-403/);assert.ok(!body.includes('private response'));sql.close()});
