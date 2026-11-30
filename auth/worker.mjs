@@ -101,7 +101,7 @@ async function recentDeepseek(env,token){
 }
 async function verifyDate(date){
   let r;try{r=await fetch("https://raw.githubusercontent.com/"+DIGEST_REPO+"/arxiv-ingest/ingest/"+date+"/manifest.json",{redirect:"manual",headers:{"Accept":"application/json"}})}catch{throw new HttpError(502,"Unable to verify the official ingestion archive.")}
-  if(r.status===404)throw new HttpError(422,"No verified official announcement is archived for this date.");
+  if(r.status===404)return false; // Workflow attempts official recent-list recovery for unarchived dates.
   if(!r.ok)throw new HttpError(502,"Unable to verify the official ingestion archive.");
   let m;try{m=await r.json()}catch{throw new HttpError(502,"Invalid ingestion manifest.")}
   if(m.date!==date||m.source_policy!=="official arXiv only"||m.complete_astro_ph!==true||!Number.isInteger(m.paper_count)||m.paper_count<1||!Array.isArray(m.files)||!m.files.length)throw new HttpError(422,"No complete verified announcement for this date.");
