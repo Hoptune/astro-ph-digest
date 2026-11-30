@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
-from deepseek_digest import MODELS, SECTIONS, ID, canonical, validate_highlights
+from deepseek_digest import MODELS, SECTIONS, ID, canonical, validate_highlights, concise_highlights, validate_narratives
 
 def require(ok, message):
     if not ok:
@@ -42,6 +42,14 @@ def archive_report(root, report, date, model, run_id, legacy=False):
         require(isinstance(p["authors"],list) and p["authors"] and all(isinstance(a,str) and a.strip() for a in p["authors"]),"Invalid authors")
         require(type(p["score"]) in (float,int) and math.isfinite(p["score"]) and 0<=p["score"]<=10,"Invalid score")
     validate_highlights(report,papers)
+    if coverage.get("editorial_version") is not None:
+        require(coverage["editorial_version"]=="1.0" and isinstance(coverage.get("editorial_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",coverage["editorial_sha256"]),"Invalid shared editorial version")
+        require(papers==sorted(papers,key=lambda p:(-p["score"],canonical(p["id"]))),"Report not globally ranked")
+        require(report["top_recommendations"]==[p["id"] for p in papers[:3]],"Invalid featured paper inventory")
+        for i,p in enumerate(papers):
+            require(p.get("editorial_tier")==("featured" if i<3 else "high" if p["score"]>=7.5 else "standard"),"Invalid editorial tier")
+        validate_narratives(papers,{"narratives":[{"id":p["id"],"narrative":p["narrative"],"depth_note":p.get("depth_note","")} for p in papers]})
+        concise_highlights(report,papers)
     require(isinstance(report.get("summary"),str) and report["summary"].strip(),"Missing summary")
     # Only the existing public report schema may be published.
     fields=("date","source","provider","model","alternative","coverage","summary","highlights","ranking_method","top_recommendations","papers")
