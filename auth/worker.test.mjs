@@ -14,8 +14,8 @@ function setup(){
 }
 function req(path,method='GET',cookie='',body,site=portal){return new Request(origin+path,{method,headers:{...(site?{Origin:site}:{}),...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})}
 function cookies(r,name){return r.headers.getSetCookie().find(s=>s.startsWith(name+'='))?.split(';')[0]||''}
-function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=false,installationAccess='write',digestInstalled=true,pullDenied=false}={}){
-  let exchanges=0,posts=[],comments=[],dispatches=[],pulls=[];
+function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=false,installationAccess='write',digestInstalled=true}={}){
+  let exchanges=0,posts=[],comments=[],dispatches=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
     assert.equal(opts.redirect,"manual","Use Cloudflare-compatible redirect mode without forwarding credentials");
     const u=new URL(url);
@@ -42,17 +42,6 @@ function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=
       dispatches.push(JSON.parse(opts.body));return reply({workflow_run_id:456});
     }
     assert.match(opts.headers.Authorization,/^Bearer test-access-/);
-    if(u.pathname==='/repos/Hoptune/astro-ph-digest/pulls'){
-      if(pullDenied)return new Response(null,{status:403});
-      if(opts.method==='POST'){
-        const input=JSON.parse(opts.body);
-        assert.equal(input.base,'chatgpt-requests');assert.equal(input.head,'chatgpt-request-signal');
-        const p={number:91,title:input.title,state:'open',draft:false,user:{id:37148006,login:owner},base:{ref:input.base,repo:{full_name:'Hoptune/astro-ph-digest'}},head:{ref:input.head,repo:{full_name:'Hoptune/astro-ph-digest'}}};
-        pulls.push(p);return reply(p);
-      }
-      assert.equal(u.searchParams.get('state'),'open');assert.equal(u.searchParams.get('base'),'chatgpt-requests');assert.equal(u.searchParams.get('head'),'Hoptune:chatgpt-request-signal');
-      return reply(pulls);
-    }
     if(u.pathname==='/user')return reply({login:owner,id:37148006});
     if(u.pathname==='/repos/Hoptune/astro-ph-feedback')return reply({private:privateRepo,full_name:'Hoptune/astro-ph-feedback'});
     if(u.pathname.endsWith('/issues/1/comments')){
@@ -61,7 +50,7 @@ function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=
     }
     assert.fail('Unexpected request '+u.pathname);
   });
-  return {posts,dispatches,pulls,get exchanges(){return exchanges}};
+  return {posts,dispatches,get exchanges(){return exchanges}};
 }
 async function login(env){
   const start=await handle(req('/login','GET','',undefined,null),env);
@@ -144,17 +133,4 @@ test('Actions rejection distinguishes missing repository from insufficient permi
 
 test('alternative screening scope is rejected',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);const input={date:'2026-11-26',model:'deepseek-flash',scope:'extended'};assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,input),env)).status,400);assert.equal(fake.dispatches.length,0);sql.close()});
 
-test('ChatGPT signal requires owner session, verified date and fixed branch pair; only one open request',async t=>{
-  const fake=stub(t),{env,sql}=setup(),l=await login(env),path='/chatgpt/request',input={date:'2026-11-26'};
-  assert.equal((await handle(req(path,'POST','',input),env)).status,401);
-  assert.equal((await handle(req(path,'POST',l.session,input,'https://evil.example'),env)).status,403);
-  assert.equal((await handle(req(path,'POST',l.session,{...input,base:'main'}),env)).status,400);
-  assert.equal((await handle(req(path,'POST',l.session,{date:'2026-11-25'}),env)).status,422);
-  assert.equal((await (await handle(req(path,'GET',l.session),env)).json()).request,null);
-  const r=await handle(req(path,'POST',l.session,input),env);
-  assert.equal(r.status,202);assert.equal((await r.json()).request.number,91);
-  assert.equal((await (await handle(req(path,'GET',l.session),env)).json()).request.date,input.date);
-  assert.equal((await handle(req(path,'POST',l.session,input),env)).status,409);
-  assert.equal(fake.pulls.length,1);sql.close()
-});
-test('ChatGPT permission failure does not open requests',async t=>{const fake=stub(t,{pullDenied:true}),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/chatgpt/request','GET',l.session),env)).status,403);assert.equal(fake.pulls.length,0);sql.close()});
+test('retired GPT request routes cannot create requests',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/chatgpt/request','GET',l.session),env)).status,404);assert.equal((await handle(req('/chatgpt/request','POST',l.session,{date:'2026-11-26'}),env)).status,404);assert.equal(fake.dispatches.length,0);sql.close()});
