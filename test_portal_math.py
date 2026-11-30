@@ -41,6 +41,17 @@ def main():
                 else:
                     route.fulfill(status=200,headers=headers,json={"runs":[{"id":456,"title":"DeepSeek test","status":"in_progress"}] if dispatches else []})
             page.route("https://auth.zwshao.com/deepseek/**",mock_deepseek)
+            gpt_requests=[]
+            def mock_gpt(route):
+                headers={"Access-Control-Allow-Origin":f"http://127.0.0.1:{server.server_port}","Access-Control-Allow-Credentials":"true","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}
+                if route.request.method=="OPTIONS":
+                    route.fulfill(status=204,headers=headers)
+                elif route.request.method=="POST":
+                    gpt_requests.append(route.request.post_data_json)
+                    route.fulfill(status=202,headers=headers,json={"accepted":True,"request":{"number":91,"date":"2026-11-26"}})
+                else:
+                    route.fulfill(headers=headers,json={"request":{"number":91,"date":"2026-11-26"} if gpt_requests else None})
+            page.route("https://auth.zwshao.com/chatgpt/request",mock_gpt)
             # Fixture is mock-only, never published as a real report.
             archive_url="https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/"
             sample={"date":"2026-11-25","provider":"deepseek","model":"deepseek-flash","run_id":12345,"coverage":{"scope":"standard"},"summary":"Mock alternative report","highlights":[],"papers":[]}
@@ -127,11 +138,21 @@ def main():
             expect(page.locator("#account-button")).to_have_text("Sign in with GitHub")
             expect(page.locator(".owner-actions")).to_have_count(0)
             expect(page.locator("#deepseek-toggle")).not_to_be_visible()
+            expect(page.locator("#chatgpt-toggle")).not_to_be_visible()
             session["connected"]=True
             page.reload(wait_until="load")
             expect(page.locator("#account-button")).to_have_text("✓ Signed in as Hoptune",timeout=20000)
             expect(page.locator("#papers article").first.get_by_role("button",name="Like",exact=True)).to_be_visible()
             expect(page.locator("#deepseek-toggle")).to_be_visible()
+            expect(page.locator("#chatgpt-toggle")).to_be_visible()
+            page.locator("#chatgpt-toggle").click()
+            expect(page.locator("#chatgpt-date")).to_have_value("2026-11-26")
+            expect(page.locator("#chatgpt-submit")).to_be_enabled()
+            page.locator("#chatgpt-submit").click()
+            expect(page.locator("#chatgpt-status")).to_contain_text("Request open for 2026-11-26")
+            expect(page.locator("#chatgpt-result")).to_have_attribute("href","https://github.com/Hoptune/astro-ph-digest/pull/91")
+            expect(page.locator("#chatgpt-submit")).to_be_disabled()
+            assert gpt_requests==[{"date":"2026-11-26"}]
             page.locator("#deepseek-toggle").click()
             expect(page.locator("#deepseek-date")).to_have_value("2026-11-26")
             expect(page.locator("#deepseek-scope")).to_have_count(0)
@@ -151,6 +172,8 @@ def main():
             expect(page.locator(".owner-actions")).to_have_count(0)
             expect(page.locator("#deepseek-toggle")).not_to_be_visible()
             expect(page.locator("#deepseek-panel")).not_to_be_visible()
+            expect(page.locator("#chatgpt-toggle")).not_to_be_visible()
+            expect(page.locator("#chatgpt-panel")).not_to_be_visible()
             assert not session["connected"]
             page.reload(wait_until="load")
             expect(page.locator("#account-button")).to_have_text("Sign in with GitHub",timeout=20000)
