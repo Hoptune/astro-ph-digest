@@ -36,7 +36,7 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
   ]
 }
 ```
-Every paper in a newly published daily report must include a nonempty original abstract copied from the corresponding verified official arXiv record, preserving text and matching its version where applicable. The portal displays it in a collapsed-by-default, expandable section and includes it in search. Verify abstract coverage before publishing; recover missing metadata from official arXiv rather than inventing an abstract or silently omitting it. Older historical test entries may show a link to the official abstract if their text has not been archived.
+Every paper in a newly published daily report must include a nonempty original abstract copied from the corresponding verified official arXiv record, preserving text and matching its version where applicable. The portal displays it in a collapsed-by-default, expandable section and includes it in search. Verify abstract coverage before publishing; recover missing metadata from official arXiv rather than inventing an abstract or silently omitting it.
 
 Use the original arXiv title as the only paper heading; do not add generated headlines. New daily reports require an original narrative scientific brief and an evidence-level note for each paper; see PROJECT_SPEC.md section 17 for the editorial standard. The portal renders narrative in preference to the older structured fields. Astrobites is an editorial inspiration only; scientific evidence remains official-arXiv-only.
 
@@ -69,3 +69,5 @@ The GitHub App OAuth backend and frontend integration are staged; see [auth/READ
 
 ### Current portal sign-in
 The header account control is the sole sign-in entry. The old bottom owner panel and manual PAT browser form were removed at the owner's request. Click the verified signed-in account button to reveal Sign out. Private feedback storage and the daily automation reader remain unchanged. Earlier PAT setup instructions describe the legacy implementation, not the current UI.
+
+The historical test report was retired at the owner's request; only verified dates from reports/index.json are selectable.
