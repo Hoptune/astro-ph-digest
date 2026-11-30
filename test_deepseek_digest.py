@@ -294,3 +294,17 @@ class AlternativeTest(unittest.TestCase):
             result=validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":"A new estimate of S_8."}]})
         self.assertEqual(len(result),1)
         self.assertEqual(output.getvalue(),"")
+
+    def test_stage_selective_thinking_settings(self):
+        from deepseek_digest import stage_api_settings, SCREEN_TASK, RANK_TASK, WRITE_TASK, HIGHLIGHT_TASK
+        for task in (RANK_TASK, WRITE_TASK):
+            for suffix in ("", "\nVALIDATION REPAIR: missing-narrative"):
+                settings=stage_api_settings(task+suffix)
+                self.assertEqual(settings["thinking"],{"type":"enabled"})
+                self.assertEqual(settings["reasoning_effort"],"high")
+                self.assertEqual(settings["max_tokens"],32768)
+        for task in (SCREEN_TASK,HIGHLIGHT_TASK):
+            settings=stage_api_settings(task)
+            self.assertEqual(settings["thinking"],{"type":"disabled"})
+            self.assertNotIn("reasoning_effort",settings)
+            self.assertEqual(settings["max_tokens"],12000)
