@@ -5,3 +5,12 @@ votes.json
 follows.json
 history.json
 private/
+
+# Local authentication deployment configuration and credentials
+auth/wrangler.toml
+auth/.wrangler/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+*.pem
