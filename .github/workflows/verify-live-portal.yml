@@ -36,9 +36,9 @@ jobs:
                   page.on('console',lambda m: print('Console:',m.type,m.text) if m.type=='error' else None)
                   page.on('requestfailed',lambda r: print('Failed request:',r.url,r.failure))
                   try:
-                      response=page.goto(url+'?verify=20261130-scope1-'+str(attempt),wait_until='load',timeout=45000)
+                      response=page.goto(url+'?verify=20261130-fixedscope-'+str(attempt),wait_until='load',timeout=45000)
                       print('Final URL:',page.url,'HTTP:',response.status, 'Cache:',response.headers.get('cache-control'))
-                      expect(page.locator('#build-version')).to_have_text('Build 20261130-scope1',timeout=15000)
+                      expect(page.locator('#build-version')).to_have_text('Build 20261130-fixedscope',timeout=15000)
                       expect(page.locator('#date option[value="2026-11-26"]')).to_have_count(1,timeout=20000)
                       expect(page.locator('#date option[value^=preview]')).to_have_count(0)
                       expect(page.locator('#account-button')).to_have_text('Sign in with GitHub',timeout=20000)
