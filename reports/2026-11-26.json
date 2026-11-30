@@ -7,7 +7,14 @@
     "neighbor_limitations": {},
     "method": "All collected titles/category metadata screened; selected paper abstracts read. New submissions prioritized; highly relevant replacements flagged without claiming revision extent."
   },
-  "summary": "Official arXiv announcement dated November 26, 2026. Screening of 254 unique records across astrophysics and neighboring categories identified 63 relevant papers. Highlights include empirical small-scale clustering priors for primordial non-Gaussianity, joint DES/SPT cluster mass calibration, halo-spin correlations in IllustrisTNG, nitrogen-rich circumstellar material around an oxygen-rich supernova remnant, and the ambiguity of Population III abundance diagnostics. This inaugural digest uses official listing abstracts captured directly by GitHub Actions; full texts were not independently retrieved, so detailed findings and limitations are abstract-based. No third-party literature source was used.",
+  "summary": "254 unique records screened across astrophysics and neighboring categories; 63 relevant papers selected.",
+  "highlights": [
+    "Primordial non-Gaussianity: empirical priors from small-scale clustering.",
+    "Galaxy clusters: joint DES/SPT cluster mass calibration.",
+    "Galaxy–halo connection: halo-spin correlations in IllustrisTNG.",
+    "Supernova remnants: nitrogen-rich circumstellar material around an oxygen-rich remnant.",
+    "Population III stars: ambiguity of elemental-abundance diagnostics."
+  ],
   "ranking_method": "Provisional editorial topic/novelty/usefulness scores with neutral author prior and unavailable embedding weight reassigned to topic relevance; no numerical embeddings or owner feedback yet.",
   "top_recommendations": [
     "2611.34212",
