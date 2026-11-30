@@ -94,18 +94,12 @@ class AlternativeTest(unittest.TestCase):
         with self.assertRaisesRegex(ProviderFailure,"records-61-61:schema-validation"):
             screen_chunk([self.p],lambda task,data:{"decisions":[]},60)
 
-    def test_scope_filters_aggregate_not_subcategories(self):
+    def test_fixed_scope_filters_aggregate_not_subcategories(self):
         def row(i,category,kind):
             return {"id":str(i),"listings":[{"category":category,"kind":kind}]}
         rows=[row(1,"astro-ph","new"),row(2,"astro-ph","cross-list"),row(3,"astro-ph","replacement"),row(4,"astro-ph.CO","new"),row(5,"gr-qc","new")]
-        self.assertEqual([p["id"] for p in select_scope(rows,"new")],["1"])
-        self.assertEqual([p["id"] for p in select_scope(rows,"standard")],["1","2"])
-        self.assertEqual(select_scope(rows,"extended"),rows)
-    def test_historical_scope_primary_proxy(self):
-        rows=[{"id":"1","listings":[{"category":"astro-ph","kind":"recent-list"}],"recent_primary_category":"astro-ph.CO"},{"id":"2","listings":[{"category":"astro-ph","kind":"recent-list"}],"recent_primary_category":"gr-qc"},{"id":"3","listings":[{"category":"hep-ph","kind":"recent-list"}],"recent_primary_category":"hep-ph"}]
-        self.assertEqual([p["id"] for p in select_scope(rows,"new",True)],["1"])
-        self.assertEqual([p["id"] for p in select_scope(rows,"standard",True)],["1","2"])
-        self.assertEqual(select_scope(rows,"extended",True),rows)
-        rows[0].pop("recent_primary_category")
-        with self.assertRaises(ValueError):
-            select_scope(rows,"new",True)
+        self.assertEqual([p["id"] for p in select_scope(rows)],["1","2"])
+
+    def test_fixed_historical_scope(self):
+        rows=[{"id":"1","listings":[{"category":"astro-ph","kind":"recent-list"}]},{"id":"2","listings":[{"category":"astro-ph","kind":"recent-list"}]},{"id":"3","listings":[{"category":"hep-ph","kind":"recent-list"}]}]
+        self.assertEqual([p["id"] for p in select_scope(rows,True)],["1","2"])
