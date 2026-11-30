@@ -5,6 +5,8 @@ import json
 import re
 import time
 import urllib.request
+import urllib.error
+from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlparse
 from bs4 import BeautifulSoup
@@ -22,89 +24,124 @@ def clean(node, prefix=""):
     value = " ".join(node.stripped_strings)
     return value.removeprefix(prefix).strip()
 
+def request(url):
+    if urlparse(url).hostname not in ("arxiv.org", "export.arxiv.org"):
+        raise ValueError("Non-official source")
+    for attempt in range(3):
+        req = urllib.request.Request(url, headers={"User-Agent":"astro-ph-digest/0.3 (academic literature digest)", "Cache-Control":"no-cache"})
+        try:
+            with urllib.request.urlopen(req, timeout=45) as r:
+                if urlparse(r.geturl()).hostname not in ("arxiv.org","export.arxiv.org"):
+                    raise ValueError("Non-official redirect")
+                return r.read(), r.headers.get("Date")
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code not in (408,429,500,502,503,504):
+                raise
+            if attempt == 2:
+                raise
+            delay = 5 * 2**attempt
+            if isinstance(exc, urllib.error.HTTPError):
+                value = exc.headers.get("Retry-After","")
+                if value.isdigit():
+                    delay = max(delay,int(value))
+                if delay > 120:
+                    raise RuntimeError("Official server requested a longer retry interval") from exc
+            print(f"Retry official request in {delay}s: {url}: {exc}",flush=True)
+            time.sleep(delay)
+
 def fetch(category):
     url = f"https://arxiv.org/list/{category}/new?skip=0&show=2000"
-    req = urllib.request.Request(url, headers={"User-Agent":"astro-ph-digest/0.2 (academic literature digest)", "Cache-Control":"no-cache"})
-    with urllib.request.urlopen(req, timeout=45) as r:
-        if urlparse(r.geturl()).hostname != "arxiv.org":
-            raise ValueError("Non-official redirect")
-        raw = r.read()
-        http_date = r.headers.get("Date")
-        if r.status != 200:
-            raise ValueError(f"HTTP {r.status}")
-    soup = BeautifulSoup(raw, "html.parser")
+    raw,http_date = request(url)
+    errors=[]
+    for parser in ("html.parser","lxml","html5lib"):
+        try:
+            result=parse_listing(category,url,raw,http_date,parser)
+            print(f"{category}: validated {len(result[1])} entries using {parser}",flush=True)
+            return result
+        except (ValueError,AttributeError,TypeError) as exc:
+            errors.append(f"{parser}: {exc}")
+    raise ValueError(f"{category}: all parsers failed: {'; '.join(errors)}")
+
+def parse_listing(category,url,raw,http_date,parser):
+    soup = BeautifulSoup(raw, parser)
     match = DATE.search(soup.get_text(" ", strip=True))
     if not match:
         raise ValueError(f"{category}: no verified announcement date")
     date = dt.datetime.strptime(match[1], "%A, %d %B %Y").date()
     if not -1 <= (NOW.date()-date).days <= 7:
         raise ValueError(f"{category}: stale or future listing {date}")
-    rows = []
-    blocks = []
-    for header in soup.find_all("h3"):
-        heading = clean(header)
-        lower = heading.lower()
-        if "new submissions" in lower:
-            kind = "new"
-        elif "cross" in lower and "list" in lower:
-            kind = "cross-list"
-        elif "replacement" in lower:
-            kind = "replacement"
-        else:
+    # Treat official section counts and the full identifier inventory as
+    # independent checks. arXiv may wrap several lists in a single section,
+    # nest headings, or use different heading levels.
+    rows, blocks = [], []
+    heading_re = re.compile(r"^(New submissions|Cross[- ]lists?|Cross[- ]listed submissions|Replacements)(?:\s|\()", re.I)
+    count_re = re.compile(r"showing\s+([\d,]+)\s+of\s+([\d,]+)", re.I)
+    for tag in soup.find_all(re.compile(r"^h[1-6]$")):
+        heading = clean(tag)
+        match = heading_re.match(heading)
+        if not match:
             continue
-        # arXiv uses e.g. 'New submissions (showing 25 of 25 entries)'.
-        count = re.search(r"showing\s+([\d,]+)\s+of\s+([\d,]+)", heading, re.I)
+        count = count_re.search(heading)
         if not count:
-            raise ValueError(f"{category}: unrecognized section count {heading}")
+            continue
         shown, total = (int(x.replace(",", "")) for x in count.groups())
         if shown != total:
             raise ValueError(f"{category}: truncated listing {shown}/{total}")
-        # The aggregate listing may split one submission section across
-        # multiple lists (including category subheadings). Traverse the
-        # entire section, stopping only at the next submission-type header.
-        terms, descs = [], []
-        pending = False
-        for tag in header.next_elements:
-            name = getattr(tag, "name", None)
-            if name == "h3":
-                label = clean(tag).lower()
-                if ("new submissions" in label or
-                    ("cross" in label and "list" in label) or
-                    "replacement" in label):
-                    break
-            if name == "dt" and tag.select_one('a[href^="/abs/"]'):
-                if pending:
-                    raise ValueError(f"{category}: missing description for previous paper")
-                terms.append(tag)
-                pending = True
-            elif name == "dd" and pending and tag.select_one(".list-title"):
-                descs.append(tag)
-                pending = False
-        if pending:
-            raise ValueError(f"{category}: missing final description")
-        if len(terms) != total or len(descs) != total:
-            raise ValueError(f"{category}: parsed {len(terms)} IDs/{len(descs)} descriptions, expected {total}")
-        for term, desc in zip(terms, descs):
-            a = term.select_one('a[href^="/abs/"]')
-            if a is None:
-                raise ValueError("Missing arXiv ID")
-            pid = a["href"].removeprefix("/abs/")
-            if not ID.fullmatch(pid):
-                raise ValueError(f"Unexpected ID {pid}")
-            title = clean(desc.select_one(".list-title"), "Title:")
-            authors = [clean(a) for a in desc.select(".list-authors a")]
-            subjects = clean(desc.select_one(".list-subjects"), "Subjects:")
-            abstract = clean(desc.select_one("p.mathjax"))
-            if not title or not authors or not subjects or not abstract:
-                raise ValueError(f"{category}: incomplete official metadata for {pid}")
-            rows.append({"id":pid,"title":title,"authors":authors,"subjects":subjects,
-                         "abstract":abstract,"kind":kind,"listing":category,
-                         "source":f"https://arxiv.org/abs/{pid}"})
+        kind = "new" if heading.lower().startswith("new") else "cross-list" if heading.lower().startswith("cross") else "replacement"
+        if any(b["kind"] == kind for b in blocks):
+            raise ValueError(f"{category}: ambiguous repeated submission section {kind}")
         blocks.append({"kind":kind,"count":total})
     if not blocks:
-        raise ValueError(f"{category}: no count-verified sections")
+        raise ValueError(f"{category}: no official section counts")
+    # Inventory by definition terms, irrespective of section nesting.
+    pairs = []
+    for term in soup.find_all("dt"):
+        a = term.select_one('a[href^="/abs/"]')
+        if a is None:
+            continue
+        pid = a["href"].removeprefix("/abs/")
+        if not ID.fullmatch(pid):
+            raise ValueError(f"Unexpected ID {pid}")
+        desc = term.find_next_sibling(["dt","dd"])
+        if desc is None or desc.name != "dd":
+            # HTML repair strategies can put dt/dd in different containers.
+            desc = term.find_next(["dt","dd"])
+        if desc is None or desc.name != "dd":
+            raise ValueError(f"{category}: missing description for {pid}")
+        pairs.append((pid,desc))
+    expected = sum(b["count"] for b in blocks)
+    if len(pairs) != expected:
+        raise ValueError(f"{category}: global inventory {len(pairs)} != official total {expected}; sections={blocks}")
+    if len({p for p,_ in pairs}) != len(pairs):
+        raise ValueError(f"{category}: duplicate identifiers within listing")
+    kinds = [b["kind"] for b in blocks for _ in range(b["count"])]
+    for (pid,desc),kind in zip(pairs,kinds):
+        title = clean(desc.select_one(".list-title"), "Title:")
+        authors = [clean(a) for a in desc.select(".list-authors a")]
+        subjects = clean(desc.select_one(".list-subjects"), "Subjects:")
+        abstract = clean(desc.select_one("p.mathjax"))
+        if not abstract:
+            # Replacement and cross-list pages can omit abstracts.
+            abstract = clean(desc.select_one(".list-abstract"))
+        rows.append({"id":pid,"title":title,"authors":authors,"subjects":subjects,
+                     "abstract":abstract,"kind":kind,"listing":category,
+                     "source":f"https://arxiv.org/abs/{pid}"})
     return date.isoformat(), rows, {"category":category,"url":url,"http_date":http_date,
-              "sha256":hashlib.sha256(raw).hexdigest(),"sections":blocks,"count":len(rows)}
+              "sha256":hashlib.sha256(raw).hexdigest(),"sections":blocks,"count":len(rows),"parser":parser}
+
+@lru_cache(maxsize=2048)
+def official_abstract(pid):
+    time.sleep(3)
+    raw,_=request("https://arxiv.org/abs/"+pid)
+    soup=BeautifulSoup(raw,"html.parser")
+    def meta(name):
+        item=soup.find("meta",attrs={"name":name})
+        return item.get("content","").strip() if item else ""
+    authors=[m.get("content","").strip() for m in soup.find_all("meta",attrs={"name":"citation_author"})]
+    title=meta("citation_title") or clean(soup.select_one("h1.title"),"Title:")
+    abstract=clean(soup.select_one("blockquote.abstract"),"Abstract:")
+    subjects=clean(soup.select_one(".subjects"))
+    return {"title":title,"authors":[a for a in authors if a],"abstract":abstract,"subjects":subjects}
 
 def main():
     groups, dates, optional_errors = {}, {}, {}
@@ -132,9 +169,28 @@ def main():
             k = p["id"]
             if k not in unique:
                 unique[k] = {**p,"listings":[]}
+            else:
+                for field in ("title","authors","abstract","subjects"):
+                    if not unique[k].get(field) and p.get(field):
+                        unique[k][field]=p[field]
             unique[k]["listings"].append({"category":cat,"kind":p["kind"]})
     if not unique:
         raise ValueError("No papers parsed; cannot establish completeness")
+    # Recover missing metadata from individual official pages, once per ID.
+    for pid,p in unique.items():
+        fields=("title","authors","abstract","subjects")
+        if not all(p.get(k) for k in fields):
+            recovered=official_abstract(pid)
+            for k in fields:
+                if not p.get(k):
+                    p[k]=recovered.get(k)
+            if not all(p.get(k) for k in fields):
+                raise ValueError(f"Incomplete official metadata after recovery: {pid}")
+    aggregate={p["id"] for p in groups["astro-ph"][0]}
+    subgroup={p["id"] for cat in CATEGORIES[1:] for p in groups[cat][0]}
+    if aggregate - subgroup:
+        raise ValueError(f"Aggregate contains {len(aggregate-subgroup)} IDs absent from category union")
+    print(f"Official coverage: aggregate={len(aggregate)}, category union={len(subgroup)}",flush=True)
     dest = ROOT / day
     dest.mkdir(parents=True, exist_ok=True)
     papers = list(unique.values())
