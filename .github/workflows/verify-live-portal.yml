@@ -36,9 +36,9 @@ jobs:
                   page.on('console',lambda m: print('Console:',m.type,m.text) if m.type=='error' else None)
                   page.on('requestfailed',lambda r: print('Failed request:',r.url,r.failure))
                   try:
-                      response=page.goto(url+'?verify=20261130-latest-only-'+str(attempt),wait_until='load',timeout=45000)
+                      response=page.goto(url+'?verify=20261130-empty-state-'+str(attempt),wait_until='load',timeout=45000)
                       print('Final URL:',page.url,'HTTP:',response.status, 'Cache:',response.headers.get('cache-control'))
-                      expect(page.locator('#build-version')).to_have_text('Build 20261130-latest-only',timeout=15000)
+                      expect(page.locator('#build-version')).to_have_text('Build 20261130-empty-state',timeout=15000)
                       expect(page.locator('#date option[value^=preview]')).to_have_count(0)
                       expect(page.locator('#account-button')).to_have_text('Sign in with GitHub',timeout=20000)
                       expect(page.locator('.owner-actions')).to_have_count(0)
@@ -47,10 +47,14 @@ jobs:
                       expect(page.locator('#disconnect')).not_to_be_visible()
                       expect(page.locator('#generation-toggle')).not_to_be_visible()
                       expect(page.locator('#generation-panel')).not_to_be_visible()
+                      expect(page.locator('#liked')).not_to_be_visible()
                       page.wait_for_function("!document.querySelector('#account-button').disabled")
                       index=page.request.get(url+'reports/index.json').json()
                       for date in index['dates']:
                           expect(page.locator('#date option[value="'+date+'"]')).to_have_count(1,timeout=20000)
+                      if page.locator('#date option').count()==0 and not page.locator('#archive-status').inner_text().strip():
+                          expect(page.locator('#report-controls')).not_to_be_visible()
+                          expect(page.get_by_role('heading',name='No digests available yet.')).to_be_visible()
                       assert page.locator('#provider option').evaluate_all("nodes => new Set(nodes.map(n=>n.textContent)).size === nodes.length")
                       print('Live portal controls and latest-only provider selector verified')
                       break
