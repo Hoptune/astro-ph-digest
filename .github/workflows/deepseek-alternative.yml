@@ -1,5 +1,5 @@
 name: Generate DeepSeek alternative digest
-run-name: DeepSeek · ${{ inputs.date }} · ${{ inputs.model }}
+run-name: DeepSeek · ${{ inputs.date }} · ${{ inputs.model }} · ${{ inputs.scope }}
 on:
   workflow_dispatch:
     inputs:
@@ -15,6 +15,15 @@ on:
         options:
           - deepseek-flash
           - deepseek-v4-pro
+      scope:
+        description: Screening scope
+        required: false
+        default: standard
+        type: choice
+        options:
+          - standard
+          - new
+          - extended
 permissions:
   contents: read
 concurrency:
@@ -49,10 +58,11 @@ jobs:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
           ANNOUNCEMENT_DATE: ${{ inputs.date }}
           MODEL: ${{ inputs.model }}
+          SCOPE: ${{ inputs.scope }}
         run: |
           test -s PROJECT_SPEC.md
           python -m unittest -v test_deepseek_digest.py
-          python deepseek_digest.py --date "$ANNOUNCEMENT_DATE" --model "$MODEL" --ingest-root official-input --out alternative/digest.json
+          python deepseek_digest.py --date "$ANNOUNCEMENT_DATE" --model "$MODEL" --scope "${SCOPE:-standard}" --ingest-root official-input --out alternative/digest.json
       - uses: actions/upload-artifact@v4
         with:
           name: deepseek-alternative-digest
