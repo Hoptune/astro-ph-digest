@@ -64,6 +64,7 @@ def load_batch(root, date):
         require(p["source"] == "https://arxiv.org/abs/"+i, "Nonofficial source or identifier mismatch")
         require(all(isinstance(p[k],str) and p[k].strip() for k in ("title","abstract")), "Missing original paper metadata")
         require(isinstance(p["authors"],list) and p["authors"] and all(isinstance(a,str) and a.strip() for a in p["authors"]), "Missing original authors")
+        require(p.get("arxiv_comments") is None or isinstance(p["arxiv_comments"],str), "Invalid original arXiv comments")
     # Legacy manifests may contain broader collection; never send those records to a provider.
     astro_rows=[p for p in rows if any(x.get("category") in CATEGORIES for x in p.get("listings",[]))]
     require(all(isinstance(p.get("listings"),list) for p in rows),"Missing official listing membership")
@@ -142,7 +143,7 @@ def merge_decisions(rows, answer):
         scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
         require(all(type(v) in (int,float) and math.isfinite(v) and 0<=v<=10 for v in scores.values()),"Invalid editorial score")
         p=lookup[i]
-        selected.append({k:p[k] for k in ("id","title","authors","abstract","kind","source")}|scores|{"section":d["section"],"topics":d["topics"],"narrative":d["narrative"],"summary":d["narrative"],"evidence_level":EVIDENCE+(" Revision differences not independently reviewed." if p["kind"]=="replacement" else ""),"score":round(.6*scores["topic_score"]+.1*scores["novelty_score"]+.1*scores["usefulness_score"]+1,2)})
+        selected.append({k:p[k] for k in ("id","title","authors","abstract","kind","source")}|{"arxiv_comments":p.get("arxiv_comments")}|scores|{"section":d["section"],"topics":d["topics"],"narrative":d["narrative"],"summary":d["narrative"],"evidence_level":EVIDENCE+(" Revision differences not independently reviewed." if p["kind"]=="replacement" else ""),"score":round(.6*scores["topic_score"]+.1*scores["novelty_score"]+.1*scores["usefulness_score"]+1,2)})
     return selected
 
 def validate_highlights(value,papers):
@@ -408,7 +409,7 @@ def global_rank(rows,answer):
         require(d["section"] in SECTIONS,"Invalid section")
         require(isinstance(d["topics"],list) and d["topics"] and all(isinstance(t,str) and t.strip() for t in d["topics"]),"Invalid topics")
         s=score_values(d)
-        papers.append({k:p[k] for k in ("id","title","authors","abstract","source","kind")}|s|{"section":d["section"],"topics":d["topics"],"score":round(.6*s["topic_score"]+.1*s["novelty_score"]+.1*s["usefulness_score"]+1,2)})
+        papers.append({k:p[k] for k in ("id","title","authors","abstract","source","kind")}|{"arxiv_comments":p.get("arxiv_comments")}|s|{"section":d["section"],"topics":d["topics"],"score":round(.6*s["topic_score"]+.1*s["novelty_score"]+.1*s["usefulness_score"]+1,2)})
     papers.sort(key=lambda p:(-p["score"],canonical(p["id"])))
     for i,p in enumerate(papers):
         p["editorial_tier"]="featured" if i<3 else "high" if p["score"]>=7.5 else "standard"

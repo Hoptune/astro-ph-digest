@@ -31,6 +31,19 @@ class ListingRegressionTests(unittest.TestCase):
                 rows=parse(body,parser)
                 self.assertEqual([p["kind"] for p in rows],["new","new","cross-list","replacement"])
                 self.assertEqual(rows[-1]["abstract"],"")
+    def test_original_comments(self):
+        entry=row("2611.00001").replace("</dd>",'<div class="list-comments">Comments: 12 pages, accepted by A&amp;A</div></dd>')
+        rows=parse('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+entry+row("2611.00002")+'</dl>')
+        self.assertEqual(rows[0]["arxiv_comments"],"12 pages, accepted by A&A")
+        self.assertEqual(rows[1]["arxiv_comments"],"")
+    def test_official_page_comments(self):
+        raw=b'<meta name="citation_title" content="Title"><meta name="citation_author" content="Author"><blockquote class="abstract">Abstract: Test</blockquote><td class="tablecell comments">Submitted to ApJ</td>'
+        collect_arxiv.official_abstract.cache_clear()
+        try:
+            with patch.object(collect_arxiv,"request",return_value=(raw,None)), patch.object(collect_arxiv.time,"sleep"):
+                self.assertEqual(collect_arxiv.official_abstract("2611.00001")["arxiv_comments"],"Submitted to ApJ")
+        finally:
+            collect_arxiv.official_abstract.cache_clear()
     def test_incomplete_count_fails(self):
         with self.assertRaises(ValueError):
             parse('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+row("2611.00001")+'</dl>')

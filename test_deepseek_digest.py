@@ -11,7 +11,7 @@ class AlternativeTest(unittest.TestCase):
         self.date="2026-11-26"
         self.base=self.root/"ingest"/self.date
         self.base.mkdir(parents=True)
-        self.p={"id":"2611.12345","title":"Original title","authors":["A. Author"],"abstract":"Original abstract","subjects":"astro-ph.CO","kind":"new","listings":[{"category":"astro-ph","kind":"new"}],"source":"https://arxiv.org/abs/2611.12345"}
+        self.p={"id":"2611.12345","title":"Original title","authors":["A. Author"],"abstract":"Original abstract","arxiv_comments":"12 pages, submitted to A&A","subjects":"astro-ph.CO","kind":"new","listings":[{"category":"astro-ph","kind":"new"}],"source":"https://arxiv.org/abs/2611.12345"}
         self.m={"date":self.date,"source_policy":"official arXiv only","complete_astro_ph":True,"paper_count":1,"files":["ingest/"+self.date+"/papers-01.jsonl"],"listings":[{"category":c,"url":"https://arxiv.org/list/"+c+"/new"} for c in CATEGORIES]}
         (self.base/"manifest.json").write_text(json.dumps(self.m))
         (self.base/"papers-01.jsonl").write_text(json.dumps(self.p)+"\n")
@@ -32,6 +32,8 @@ class AlternativeTest(unittest.TestCase):
         r=generate(self.root,self.date,"deepseek-flash",ask)
         self.assertEqual(r["papers"][0]["title"],self.p["title"])
         self.assertEqual(r["papers"][0]["abstract"],self.p["abstract"])
+        self.assertEqual(r["papers"][0]["arxiv_comments"],self.p["arxiv_comments"])
+        self.assertTrue(r["papers"][0]["evidence_level"])
         self.assertEqual(r["papers"][0]["authors"],self.p["authors"])
         self.assertTrue(r["alternative"])
         self.assertEqual(r["coverage"]["screened_records"],1)

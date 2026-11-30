@@ -193,8 +193,9 @@ function renderCard(p){
   const meta=['arXiv:'+pid(p.id)];if(!area&&p.section)meta.push(p.section);if(p.kind&&p.kind!=='new')meta.push(p.kind);if(likedOnly&&p._date)meta.push(fmtDate(p._date,'short'),p._provider);if(Number.isFinite(p.score))meta.push('relevance '+p.score.toFixed(1)+'/10');if(p.topics?.length)meta.push(p.topics.join(', '));
   const m=node('p',meta.join(' · '),'paper-meta');card.append(m);
   const links=node('p',null,'paper-links');links.append(extLink('arXiv',absUrl(p.id)),extLink('PDF',pdfUrl(p.id)));card.append(links);
-  if(typeof p.narrative==='string'&&p.narrative.trim()){const story=node('div',null,'paper-story');for(const paragraph of p.narrative.trim().split(/\n\s*\n/))if(paragraph.trim())story.append(node('p',paragraph.trim()));if(p.evidence_level)story.append(node('p',p.evidence_level,'muted evidence'));card.append(story)}
+  if(typeof p.narrative==='string'&&p.narrative.trim()){const story=node('div',null,'paper-story');for(const paragraph of p.narrative.trim().split(/\n\s*\n/))if(paragraph.trim())story.append(node('p',paragraph.trim()));card.append(story)}
   else{const dl=node('dl',null,'fields');for(const [k,l] of [['summary','Summary'],['methods','Methods'],['findings','Findings'],['limitations','Limitations'],['relevance','Relevance']])if(p[k])dl.append(node('dt',l),node('dd',p[k]));if(dl.childElementCount)card.append(dl)}
+  if(typeof p.arxiv_comments==='string'&&p.arxiv_comments.trim())card.append(node('p','Comments: '+p.arxiv_comments,'muted evidence arxiv-comments'));
   const abstract=node('details',null,'paper-abstract');const original=typeof p.abstract==='string'&&p.abstract.trim();abstract.append(node('summary','Original abstract (arXiv)'));
   if(original){abstract.append(node('p',p.abstract,'abstract-text'));const abstractKey=(p._date||current?.date)+'|'+(p._provider||current?.model||'gpt')+'|'+p.id;abstract.open=expandedAbstracts.has(abstractKey);abstract.addEventListener('toggle',()=>{if(abstract.open)expandedAbstracts.add(abstractKey);else expandedAbstracts.delete(abstractKey)})}
   else abstract.append(node('p','Original text is not stored in this older report.','muted'),extLink('Read the original abstract on arXiv',absUrl(p.id)));
@@ -214,7 +215,7 @@ function render(){
   items=[...new Map(items.map(p=>[pid(p.id),p])).values()];
   renderSummary(s,items);renderPaperMath(s);
   const q=$('search').value.trim().toLowerCase();
-  items=items.filter(p=>[p.id,p.title,(p.authors||[]).join(' '),(p.topics||[]).join(' '),p.summary,p.narrative,p.abstract].join(' ').toLowerCase().includes(q));
+  items=items.filter(p=>[p.id,p.title,(p.authors||[]).join(' '),(p.topics||[]).join(' '),p.summary,p.narrative,p.abstract,p.arxiv_comments].join(' ').toLowerCase().includes(q));
   renderTabs(items);
   items=items.filter(p=>!area||p.section===area).sort((a,b)=>(b.score||0)-(a.score||0));
   if(items.length){

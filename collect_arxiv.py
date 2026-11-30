@@ -123,7 +123,8 @@ def parse_listing(category,url,raw,http_date,parser):
         if not abstract:
             # Replacement and cross-list pages can omit abstracts.
             abstract = clean(desc.select_one(".list-abstract"))
-        rows.append({"id":pid,"title":title,"authors":authors,"subjects":subjects,
+        comments = clean(desc.select_one(".list-comments"), "Comments:")
+        rows.append({"id":pid,"title":title,"authors":authors,"subjects":subjects,"arxiv_comments":comments,
                      "abstract":abstract,"kind":kind,"listing":category,
                      "source":f"https://arxiv.org/abs/{pid}"})
     return date.isoformat(), rows, {"category":category,"url":url,"http_date":http_date,
@@ -141,7 +142,8 @@ def official_abstract(pid):
     title=meta("citation_title") or clean(soup.select_one("h1.title"),"Title:")
     abstract=clean(soup.select_one("blockquote.abstract"),"Abstract:")
     subjects=clean(soup.select_one(".subjects"))
-    return {"title":title,"authors":[a for a in authors if a],"abstract":abstract,"subjects":subjects}
+    comments=clean(soup.select_one("td.comments, .tablecell.comments"), "Comments:")
+    return {"title":title,"authors":[a for a in authors if a],"abstract":abstract,"subjects":subjects,"arxiv_comments":comments}
 
 def main():
     groups, dates = {}, {}
@@ -162,7 +164,7 @@ def main():
             if k not in unique:
                 unique[k] = {**p,"listings":[]}
             else:
-                for field in ("title","authors","abstract","subjects"):
+                for field in ("title","authors","abstract","subjects","arxiv_comments"):
                     if not unique[k].get(field) and p.get(field):
                         unique[k][field]=p[field]
             unique[k]["listings"].append({"category":cat,"kind":p["kind"]})
@@ -173,6 +175,8 @@ def main():
         fields=("title","authors","abstract","subjects")
         if not all(p.get(k) for k in fields):
             recovered=official_abstract(pid)
+            if not p.get("arxiv_comments") and isinstance(recovered.get("arxiv_comments"),str):
+                p["arxiv_comments"]=recovered["arxiv_comments"]
             for k in fields:
                 if not p.get(k):
                     p[k]=recovered.get(k)

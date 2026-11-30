@@ -27,6 +27,7 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
       "score": 8,
       "summary": "Concise machine-readable summary",
       "narrative": "Coherent scientific brief in connected paragraphs",
+      "arxiv_comments": "Original author-supplied arXiv comments (empty if absent; null if unavailable)",
       "evidence_level": "Abstract-only or full-text review",
       "methods": "Optional",
       "findings": "Optional",
@@ -83,3 +84,6 @@ Both scheduled GPT and manual DeepSeek digests always screen the official aggreg
 
 ### Reading DeepSeek reports
 Successful owner-requested DeepSeek runs are validated and automatically archived in the separate `deepseek-reports` branch, indexed by date and model, with only the latest successful run shown. Use the date and report provider selectors on the portal; ChatGPT remains the default and its archive is unchanged. Original workflow artifacts are still available for 14 days. The owner cleared the visible report indexes on 2026-11-30. Old report files remain recoverable; new successful runs replace the visible report for the same date/model, without affecting other dates or providers. Archive publication is a separate workflow and may finish shortly after generation; refresh the webpage or recent runs to see newly archived versions. No authentication backend change is required for this display feature. See PROJECT_SPEC.md §42.
+
+### Original arXiv comments
+New reports copy `arxiv_comments` from verified official records. The paper card shows the original comments instead of repetitive review-depth boilerplate, or omits the line if no verified comment is available. Evidence provenance remains in `evidence_level`. Legacy archives without comments remain readable; no invented or model-generated comments are allowed. See PROJECT_SPEC.md §60.
