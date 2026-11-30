@@ -80,3 +80,6 @@ If no dated ingestion manifest is archived, the manual workflow attempts officia
 
 ### Fixed screening policy
 Both scheduled GPT and manual DeepSeek digests always screen the official aggregate astro-ph new and cross-list sections only. Full raw collector data remain archived. Historical recent-list recovery uses the exact dated aggregate block and discloses its coverage limitations. No scope selector or optional modes. See PROJECT_SPEC.md §41.
+
+### Reading DeepSeek reports
+Successful owner-requested DeepSeek runs are validated and automatically archived in the separate `deepseek-reports` branch, permanently indexed by date, model and run ID. Use the date and report provider selectors on the portal; ChatGPT remains the default and its archive is unchanged. Original workflow artifacts are still available for 14 days. The imported Nov 25 Flash report is labeled legacy wider coverage. Archive publication is a separate workflow and may finish shortly after generation; refresh the webpage or recent runs to see newly archived versions. No authentication backend change is required for this display feature. See PROJECT_SPEC.md §42.
