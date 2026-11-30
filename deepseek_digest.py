@@ -11,6 +11,7 @@ import urllib.request
 import urllib.error
 
 SECTIONS = ("Cosmology & Galaxies", "Stellar Evolution & Chemical Abundances", "Other noteworthy papers")
+SCOPES = ("new", "standard", "extended")
 MODELS = ("deepseek-flash", "deepseek-v4-pro")
 EVIDENCE = "Based on the arXiv abstract; full text not independently reviewed."
 CATEGORIES = {"astro-ph", *("astro-ph." + c for c in ("CO", "GA", "SR", "HE", "EP", "IM"))}
@@ -161,8 +162,38 @@ def screen_chunk(rows,ask,start):
         print(f"{label}: splitting into {middle} and {len(rows)-middle} records after validation failure",flush=True)
         return screen_chunk(rows[:middle],ask,start)+screen_chunk(rows[middle:],ask,start+middle)
 
-def generate(root,date,model,ask):
-    m,rows=load_batch(root,date)
+def select_scope(rows, scope, historical=False):
+    """Use exact aggregate announcement membership, not a model judgment."""
+    require(scope in SCOPES, "Invalid screening scope")
+    if scope == "extended":
+        return list(rows)
+    result = []
+    for p in rows:
+        memberships = p.get("listings")
+        require(isinstance(memberships, list), "Missing official listing membership")
+        aggregate = [x for x in memberships if x["category"] == "astro-ph"]
+        if not aggregate:
+            continue
+        if historical:
+            require(all(x["kind"] == "recent-list" for x in aggregate), "Invalid historical membership")
+            if scope == "new":
+                # Recent lists lack the original new/cross/replacement section.
+                # Use the first subject as the historical primary category,
+                # never assert exact original new-submission membership.
+                primary = p.get("recent_primary_category")
+                require(isinstance(primary, str) and primary, "Missing historical primary category")
+                if primary not in CATEGORIES:
+                    continue
+        elif not any(x["kind"] in (("new",) if scope=="new" else ("new","cross-list")) for x in aggregate):
+            continue
+        result.append(p)
+    return result
+
+def generate(root,date,model,ask,scope="standard"):
+    m,all_rows=load_batch(root,date)
+    historical=m.get("coverage_mode")=="historical-recent"
+    rows=select_scope(all_rows,scope,historical)
+    print(f"Screening scope: {scope}; {len(rows)}/{len(all_rows)} collected records selected for screening",flush=True)
     selected=[]
     for start in range(0,len(rows),12):
         chunk=rows[start:start+12]
@@ -172,11 +203,14 @@ def generate(root,date,model,ask):
     highlights=validated_response(ask,'Return JSON {"highlights":[{"text":"concise scientific highlight","paper_ids":["exact selected ID"]}]}. 3–6 highlights where warranted, with one or multiple directly relevant IDs each. No extra commentary.',[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:validate_highlights(answer,selected),'highlights') if selected else []
     historical=m.get("coverage_mode")=="historical-recent"
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"method":("Verified dated recent-list records; every recovered record screened. "+limitation if historical else "Verified archived official abstracts; every record screened. No full-text review.")},"summary":f"{len(rows)} unique records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"DeepSeek editorial scores; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    if historical and scope=="new":
+        limitation+=" Primary-category entries in the dated recent list are a proxy for new submissions; exact original submission type is not verified."
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"method":("Verified dated recent-list records; every in-scope recovered record screened. "+limitation if historical else "Verified archived official abstracts; every in-scope record screened. No full-text review.")},"summary":f"{len(rows)} of {len(all_rows)} collected records screened ({scope} scope); {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"DeepSeek editorial scores; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--date",required=True)
+    parser.add_argument("--scope",choices=SCOPES,default="standard")
     parser.add_argument("--model",choices=MODELS,default="deepseek-flash")
     parser.add_argument("--ingest-root",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
@@ -185,7 +219,7 @@ def main():
     if not key:
         parser.error("Configure DEEPSEEK_API_KEY as an Actions secret")
     try:
-        result=generate(args.ingest_root,args.date,args.model,lambda task,data:call_api(args.model,key,task,data))
+        result=generate(args.ingest_root,args.date,args.model,lambda task,data:call_api(args.model,key,task,data),scope=args.scope)
         args.out.parent.mkdir(parents=True,exist_ok=True)
         args.out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
     except ProviderFailure as e:
