@@ -154,7 +154,7 @@ REPAIR_HINTS = {
     "narrative-length": "Write at least 40 whitespace-separated words and stay within the tier's target range unless evidence limits depth; do not pad or invent facts.",
     "missing-depth-note": "If a featured or high-priority narrative is shorter than its target minimum, supply a specific evidence-limitation explanation of at least five words in depth_note.",
     "paragraph-structure": "Separate the connected scientific paragraphs with a real blank line (JSON newline escape twice), not literal backslash-n text.",
-    "math-delimiters": "Put mathematical variables with subscripts and all TeX commands inside $...$ or $$...$$. For example use $S_8$, $f_{\rm NL}$, or $M_\odot$. In JSON escape each TeX backslash correctly. Write ordinary catalog names in readable prose. Do not change the scientific meaning or numerical results.",
+    "math-delimiters": r"Put mathematical variables with subscripts and all TeX commands inside $...$ or $$...$$. For example use $S_8$, $f_{\rm NL}$, or $M_\odot$. In JSON escape each TeX backslash correctly. Write ordinary catalog names in readable prose. Do not change the scientific meaning or numerical results.",
     "highlight-format": "Write each highlight in 5–15 whitespace-separated words with delimited math, no arXiv IDs in the text, and only actual selected IDs in paper_ids.",
     "schema-validation": "Check the exact requested JSON keys, value types, valid IDs and all stage-specific requirements. Return the complete corrected JSON response."
 }
