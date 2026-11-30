@@ -79,14 +79,19 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
+def stage_api_settings(task):
+    if task.startswith(("STAGE 2 ","STAGE 3 ")):
+        return {"thinking":{"type":"enabled"},"reasoning_effort":"high","max_tokens":32768}
+    return {"thinking":{"type":"disabled"},"max_tokens":12000}
+
 def call_api(model,key,task,data):
-    body = json.dumps({"model":model,"messages":[{"role":"system","content":"Return JSON only. Follow the public shared editorial contract. Use only the supplied abstracts; no private preferences or full text are available.\n"+editorial_contract()+"\n"+task},{"role":"user","content":json.dumps(data,ensure_ascii=False)}],"response_format":{"type":"json_object"},"thinking":{"type":"disabled"},"max_tokens":12000,"stream":False}).encode()
+    body = json.dumps({"model":model,"messages":[{"role":"system","content":"Return JSON only. Follow the public shared editorial contract. Use only the supplied abstracts; no private preferences or full text are available.\n"+editorial_contract()+"\n"+task},{"role":"user","content":json.dumps(data,ensure_ascii=False)}],"response_format":{"type":"json_object"},**stage_api_settings(task),"stream":False}).encode()
     req = urllib.request.Request("https://api.deepseek.com/chat/completions",data=body,headers={"Authorization":"Bearer "+key,"Content-Type":"application/json"},method="POST")
     opener = urllib.request.build_opener(NoRedirect())
     for attempt in range(3):
         delay = 2**attempt
         try:
-            with opener.open(req,timeout=180) as res:
+            with opener.open(req,timeout=600 if task.startswith(("STAGE 2 ","STAGE 3 ")) else 180) as res:
                 answer = json.load(res)
             choice = answer["choices"][0]
             if choice["finish_reason"] != "stop":
@@ -492,7 +497,7 @@ def generate(root,date,model,ask,checkpoint_path=None):
     print("Editorial diagnostics: "+json.dumps(diagnostics,sort_keys=True),flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"deepseek_stage_settings":{stage:stage_api_settings(task) for stage,task in (("screening",SCREEN_TASK),("ranking",RANK_TASK),("writing",WRITE_TASK),("highlights",HIGHLIGHT_TASK))},"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()
