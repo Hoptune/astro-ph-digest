@@ -41,17 +41,6 @@ def main():
                 else:
                     route.fulfill(status=200,headers=headers,json={"runs":[{"id":456,"title":"DeepSeek test","status":"in_progress"}] if dispatches else []})
             page.route("https://auth.zwshao.com/deepseek/**",mock_deepseek)
-            gpt_requests=[]
-            def mock_gpt(route):
-                headers={"Access-Control-Allow-Origin":f"http://127.0.0.1:{server.server_port}","Access-Control-Allow-Credentials":"true","Access-Control-Allow-Methods":"GET, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}
-                if route.request.method=="OPTIONS":
-                    route.fulfill(status=204,headers=headers)
-                elif route.request.method=="POST":
-                    gpt_requests.append(route.request.post_data_json)
-                    route.fulfill(status=202,headers=headers,json={"accepted":True,"request":{"number":91,"date":"2026-11-26"}})
-                else:
-                    route.fulfill(headers=headers,json={"request":{"number":91,"date":"2026-11-26"} if gpt_requests else None})
-            page.route("https://auth.zwshao.com/chatgpt/request",mock_gpt)
             # Fixture is mock-only, never published as a real report.
             archive_url="https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/"
             sample={"date":"2026-11-25","provider":"deepseek","model":"deepseek-flash","run_id":12345,"coverage":{"scope":"standard"},"summary":"Mock alternative report","highlights":[],"papers":[]}
@@ -145,14 +134,10 @@ def main():
             expect(page.locator("#generation-toggle")).to_be_visible()
             page.locator("#generation-toggle").click()
             expect(page.locator("#generation-date")).to_have_value("2026-11-26")
-            expect(page.locator("#generation-submit")).to_be_enabled()
-            page.locator("#generation-submit").click()
-            expect(page.locator("#chatgpt-status")).to_contain_text("Request open for 2026-11-26")
-            expect(page.locator("#chatgpt-result")).to_have_attribute("href","https://github.com/Hoptune/astro-ph-digest/pull/91")
-            expect(page.locator("#generation-submit")).to_be_disabled()
-            assert gpt_requests==[{"date":"2026-11-26"}]
-            expect(page.locator("#generation-date")).to_have_value("2026-11-26")
             expect(page.locator("#deepseek-scope")).to_have_count(0)
+            expect(page.locator("#generation-model option")).to_have_count(2)
+            expect(page.locator("#generation-model option[value=gpt]")).to_have_count(0)
+            expect(page.locator("#provider option[value=gpt]")).to_have_count(1)
             page.locator("#generation-model").select_option("deepseek-v4-pro")
             page.locator("#generation-submit").click()
             expect(page.locator("#deepseek-status")).to_contain_text("Request accepted")
