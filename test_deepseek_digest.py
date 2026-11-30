@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK
+from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK, WRITE_TASK, validated_response, EditorialValidation
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -148,3 +148,40 @@ class AlternativeTest(unittest.TestCase):
             return {"screening":[{"id":data[0]["id"],"include":False,"topic_score":2,"novelty_score":3,"usefulness_score":1,"rationale":"No relevant scientific result."}]}
         result=stage_chunk(rows,ask,SCREEN_TASK,rows,validate_screening,"test-stage")
         self.assertEqual([x["id"] for x in result],[p["id"] for p in rows])
+
+    def test_narrative_repair_uses_specific_feedback_and_original_id(self):
+        p={**self.p,"editorial_tier":"high"}
+        story="A scientific sentence about cosmology. "*11
+        calls=[]
+        def ask(task,data):
+            calls.append(task)
+            if len(calls)==1:
+                return {"narratives":[{"id":p["id"],"narrative":story}]}
+            if len(calls)==2:
+                self.assertIn("missing-depth-note",task)
+                self.assertIn(p["id"],task)
+                return {"narratives":[{"id":p["id"],"narrative":story+" S_8","depth_note":"The abstract supplies limited methodological details."}]}
+            self.assertIn("math-delimiters",task)
+            self.assertIn("$S_8$",task)
+            self.assertNotIn(story,task)
+            return {"narratives":[{"id":p["id"],"narrative":story+" $S_8$","depth_note":"The abstract supplies limited methodological details."}]}
+        result=validated_response(ask,WRITE_TASK,[p],lambda value:validate_narratives([p],value),"write-7")
+        self.assertEqual(len(calls),3)
+        self.assertEqual(result[0]["id"],p["id"])
+        self.assertTrue(result[0]["narrative"].endswith("$S_8$"))
+
+    def test_narrative_diagnostic_identifies_paragraph_rule(self):
+        p={**self.p,"editorial_tier":"high"}
+        story="A scientific sentence about cosmology. "*24
+        with self.assertRaises(EditorialValidation) as err:
+            validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":story}]})
+        self.assertEqual(err.exception.code,"paragraph-structure")
+        self.assertEqual(err.exception.paper_id,p["id"])
+        fixed=story[:len(story)//2]+"\r\n\r\n"+story[len(story)//2:]
+        result=validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":fixed}]})
+        self.assertIn("\n\n",result[0]["narrative"])
+
+    def test_narrative_failure_reports_safe_code(self):
+        p={**self.p,"editorial_tier":"high"}
+        with self.assertRaisesRegex(ProviderFailure,r"write-7:missing-narrative:2611\.12345"):
+            validated_response(lambda task,data:{"narratives":[{"id":p["id"],"narrative":None}]},WRITE_TASK,[p],lambda value:validate_narratives([p],value),"write-7")
