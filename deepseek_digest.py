@@ -146,21 +146,48 @@ def validate_highlights(value,papers):
         require(isinstance(ids,list) and ids and len(set(ids))==len(ids) and all(i in valid for i in ids),"Invalid highlight references")
     return highlights
 
-# Only fixed codes are printed. Never log model output or arbitrary exception text.
+# Fixed, locally generated codes only; never log arbitrary exception text or model output.
+REPAIR_HINTS = {
+    "stage-inventory": "Return exactly one object for each supplied ID, with the requested top-level array and no missing or duplicate IDs.",
+    "missing-narrative": "Return a nonempty narrative string in the narrative field.",
+    "invalid-depth-note": "Return depth_note as a string of at most 500 characters, or an empty string when not needed.",
+    "narrative-length": "Write at least 40 whitespace-separated words and stay within the tier's target range unless evidence limits depth; do not pad or invent facts.",
+    "missing-depth-note": "If a featured or high-priority narrative is shorter than its target minimum, supply a specific evidence-limitation explanation of at least five words in depth_note.",
+    "paragraph-structure": "Separate the connected scientific paragraphs with a real blank line (JSON newline escape twice), not literal backslash-n text.",
+    "math-delimiters": "Put mathematical variables with subscripts and all TeX commands inside $...$ or $$...$$. For example use $S_8$, $f_{\rm NL}$, or $M_\odot$. In JSON escape each TeX backslash correctly. Write ordinary catalog names in readable prose. Do not change the scientific meaning or numerical results.",
+    "highlight-format": "Write each highlight in 5–15 whitespace-separated words with delimited math, no arXiv IDs in the text, and only actual selected IDs in paper_ids.",
+    "schema-validation": "Check the exact requested JSON keys, value types, valid IDs and all stage-specific requirements. Return the complete corrected JSON response."
+}
+
+class EditorialValidation(ValueError):
+    def __init__(self, code, paper_id=None):
+        self.code=code if code in REPAIR_HINTS else "schema-validation"
+        self.paper_id=paper_id if isinstance(paper_id,str) and ID.fullmatch(paper_id) else None
+        super().__init__(self.code)
+
+def checked(ok,code,paper_id=None):
+    if not ok:
+        raise EditorialValidation(code,paper_id)
+
 def validated_response(ask,task,data,validate,label):
+    correction=""
     for attempt in range(3):
         try:
-            answer=ask(task,data)
+            answer=ask(task+correction,data)
             return validate(answer)
         except ProviderFailure as e:
             if not e.retryable:
                 raise ProviderFailure(label+":"+e.code) from None
             # Transport already retried three times; avoid multiplying API retries.
             raise ProviderFailure(label+":"+e.code, e.code in ("response-truncated","response-not-complete","empty-response","invalid-json","invalid-api-envelope")) from None
-        except (ValueError,KeyError,TypeError,IndexError,AttributeError):
-            print(f"{label}: schema validation failed (attempt {attempt+1}/3)",flush=True)
+        except (ValueError,KeyError,TypeError,IndexError,AttributeError) as e:
+            code=e.code if isinstance(e,EditorialValidation) else "schema-validation"
+            pid=e.paper_id if isinstance(e,EditorialValidation) else None
+            target=("; paper "+pid) if pid else ""
+            print(f"{label}: {code}{target} (attempt {attempt+1}/3)",flush=True)
             if attempt==2:
-                raise ProviderFailure(label+":schema-validation",True) from None
+                raise ProviderFailure(label+":"+code+(":"+pid if pid else ""),True) from None
+            correction="\nVALIDATION REPAIR: Previous response failed "+code+target+". "+REPAIR_HINTS[code]+" Return the entire corrected batch, not only the failed entry. Preserve the original evidence and fixed IDs."
     raise ProviderFailure(label+":retry-exhausted")
 
 def screen_chunk(rows,ask,start):
@@ -193,7 +220,7 @@ def select_scope(rows, historical=False):
 
 SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
 RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
-WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative."""
+WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. Use at least 40 words, and no more than 50 words above the tier maximum. For featured/high narratives at or above their target minimum, use at least two paragraphs separated by a blank line; below the target minimum, supply a specific depth_note of at least five words. Use dollar-delimited math and correctly escaped JSON backslashes. Return every requested ID exactly once."""
 HIGHLIGHT_TASK = """STAGE 4 HIGHLIGHTS. Return JSON {"highlights":[{"text":"5–15 word focused scientific highlight","paper_ids":["exact selected ID"]}]}. Normally 3–6 highlights, fewer if warranted. Use short topical phrases, not mini abstracts. No IDs in highlight text; no extra commentary."""
 def score_values(d):
     scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
@@ -250,29 +277,35 @@ def math_delimited(text):
     return "$" not in prose and not re.search(r"\\[A-Za-z]+|(?<![\w])(?:[A-Za-z][A-Za-z0-9]*)_[A-Za-z0-9]+",prose)
 
 def validate_narratives(rows,answer):
-    entries=exact_entries(answer,"narratives",rows)
+    try:
+        entries=exact_entries(answer,"narratives",rows)
+    except (ValueError,KeyError,TypeError,IndexError,AttributeError):
+        raise EditorialValidation("stage-inventory") from None
     result=[]
     for p in rows:
-        d=entries[p["id"]]
-        story=d["narrative"]
-        require(isinstance(story,str) and story.strip(),"Missing narrative")
+        pid=p["id"]
+        d=entries[pid]
+        story=d.get("narrative")
+        checked(isinstance(story,str) and bool(story.strip()),"missing-narrative",pid)
+        story=story.replace("\r\n","\n").replace("\r","\n").strip()
         n=len(story.split())
         tier=p["editorial_tier"]
         lo,hi={"featured":(250,450),"high":(100,180),"standard":(50,100)}[tier]
         note=d.get("depth_note","")
-        require(isinstance(note,str) and len(note)<=500,"Invalid depth note")
-        # The agreed word ranges are targets, not rigid quotas.
-        require(40<=n<=hi+50,"Narrative length outside reasonable range")
-        require(n>=lo or tier=="standard" or len(note.split())>=5,"Explain evidence-limited shorter narrative")
-        require(tier=="standard" or n<lo or len(re.split(r"\n\s*\n",story.strip()))>=2,"Priority narrative needs connected paragraphs")
-        require(math_delimited(story),"Undelimited mathematical notation")
+        checked(isinstance(note,str) and len(note)<=500,"invalid-depth-note",pid)
+        # Keep evidence-sensitive targets and the existing hard safety/quality bounds.
+        checked(40<=n<=hi+50,"narrative-length",pid)
+        checked(n>=lo or tier=="standard" or len(note.split())>=5,"missing-depth-note",pid)
+        checked(tier=="standard" or n<lo or len(re.split(r"\n\s*\n",story))>=2,"paragraph-structure",pid)
+        checked(math_delimited(story),"math-delimiters",pid)
         result.append(p|{"narrative":story,"summary":story,"evidence_level":EVIDENCE,"depth_note":note})
     return result
 
 def concise_highlights(value,papers):
     h=validate_highlights(value,papers)
-    require(all(5<=len(x["text"].split())<=15 and math_delimited(x["text"]) and not re.search(r"\b\d{4}\.\d{4,5}\b",x["text"]) for x in h),"Highlights must be concise and linked, not mini abstracts")
+    checked(all(5<=len(x["text"].split())<=15 and math_delimited(x["text"]) and not re.search(r"\b\d{4}\.\d{4,5}\b",x["text"]) for x in h),"highlight-format")
     return h
+
 
 def generate(root,date,model,ask):
     scope="standard"
