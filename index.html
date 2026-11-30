@@ -1,10 +1,23 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Astro-ph Digest</title><link rel="stylesheet" href="style.css?v=20261130-math2">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Astro-ph Digest</title><meta name="description" content="A daily digest of new astro-ph papers in cosmology, galaxies, stellar evolution and chemical abundances.">
+<link rel="icon" href="https://zwshao.com/logo.png" type="image/png">
+<link rel="stylesheet" href="style.css?v=20261130-plain4">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/contrib/auto-render.min.js" integrity="sha384-bjyGPfbij8/NDKJhSGZNP/khQVgtHUE5exjm4Ydllo42FwIgYsdLO2lXGmRBf5Mz" crossorigin="anonymous"></script>
 </head>
-<body><main><header><small>RESEARCH LITERATURE / DAILY</small><h1>Astro-ph Digest</h1><p>Cosmology · Galaxies · Stellar evolution · Chemical abundances</p><a href="https://zwshao.com/">Personal website</a></header>
-<div class="controls"><label for="date">Announcement date</label><select id="date"></select><input id="search" placeholder="Search titles, authors, topics" aria-label="Search papers"><select id="section" aria-label="Research area"><option value="">All areas</option><option>Cosmology &amp; Galaxies</option><option>Stellar Evolution &amp; Chemical Abundances</option><option>Other noteworthy papers</option></select><button id="liked" aria-pressed="false">Liked papers</button></div>
-<details class="panel"><summary>Private owner feedback</summary><p>Connect to the configured private GitHub feedback issue using a short-lived fine-grained token restricted to that repository (Issues read/write). The token is held only in memory. Never paste it into chat or commit it. Votes and author follows are stored privately.</p><div class="controls"><input type="password" id="token" placeholder="Feedback token" autocomplete="off" aria-label="Feedback token"><button id="connect">Connect</button><button id="disconnect">Disconnect</button></div><p id="auth" role="status">Not connected.</p></details>
-<p id="status" role="status"></p><div id="summary"></div><div id="papers"></div><footer>AI-assisted summaries. Verify scientific findings against the original arXiv papers. Scores indicate relevance, not scientific quality. <span id="build-version">Build 20261130-math2</span></footer></main><script src="app.js?v=20261130-math2" defer></script></body></html>
+<body><div class="page-shell">
+<nav class="site-nav" aria-label="Primary"><a class="brand" href="https://zwshao.com/"><img src="https://zwshao.com/logo.png" alt="" width="30" height="30"><span>Zhiwei's Personal Website</span></a>
+<ul class="desktop-links"><li><a href="https://zwshao.com/#about">About Me</a></li><li><a href="https://zwshao.com/#research">Research</a></li><li><a href="https://zwshao.com/#publications">Publications</a></li><li><a href="https://zwshao.com/#cv">CV</a></li><li><a href="./" aria-current="page">Astro-ph Digest</a></li></ul>
+<details class="mobile-menu"><summary aria-label="Open menu"><span class="hamburger-icon" aria-hidden="true"></span></summary><ul><li><a href="https://zwshao.com/#about">About Me</a></li><li><a href="https://zwshao.com/#research">Research</a></li><li><a href="https://zwshao.com/#publications">Publications</a></li><li><a href="https://zwshao.com/#cv">CV</a></li><li><a href="./" aria-current="page">Astro-ph Digest</a></li></ul></details></nav>
+<main>
+<header class="digest-header"><h1>Astro-ph Digest</h1><p class="subtitle">Daily research literature · Cosmology · Galaxies · Stellar evolution · Chemical abundances</p></header>
+<section class="controls-section" aria-label="Filters">
+<div class="controls" role="search"><label class="visually-hidden" for="date">Announcement date</label><select id="date"></select><input id="search" type="search" placeholder="Search titles, authors, topics" aria-label="Search papers" autocomplete="off"><button id="liked" class="tab" aria-pressed="false">Liked papers</button></div>
+<div class="tab-list" id="section-tabs" role="group" aria-label="Research area"></div>
+</section>
+<p id="status" role="status"></p><div id="summary"></div><div id="papers"></div>
+<details class="owner-panel"><summary>Private owner feedback</summary><p>Connect to the configured private GitHub feedback issue using a short-lived fine-grained token restricted to that repository (Issues read/write). The token is held only in memory. Never paste it into chat or commit it. Votes and author follows are stored privately.</p><div class="controls"><input type="password" id="token" placeholder="Feedback token" autocomplete="off" aria-label="Feedback token"><button id="connect" class="tab">Connect</button><button id="disconnect" class="tab">Disconnect</button></div><p id="auth" role="status">Not connected.</p></details>
+</main>
+<footer class="site-footer"><p>AI-assisted summaries. Verify scientific findings against the original arXiv papers. Scores indicate relevance, not scientific quality.</p><p id="build-version">Build 20261130-plain4</p></footer>
+</div><script src="app.js?v=20261130-plain4" defer></script></body></html>
