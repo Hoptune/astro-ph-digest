@@ -1,5 +1,5 @@
 {
   "owner": "Hoptune",
-  "feedbackRepo": null,
-  "feedbackIssue": null
+  "feedbackRepo": "Hoptune/astro-ph-feedback",
+  "feedbackIssue": 1
 }
