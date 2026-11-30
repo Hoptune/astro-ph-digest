@@ -66,3 +66,6 @@ KaTeX auto-render uses exact release and integrity-pinned assets. Preserve origi
 
 ## Persistent GitHub sign-in
 The GitHub App OAuth backend and frontend integration are staged; see [auth/README.md](auth/README.md) for one-time deployment. The public `authBase` configuration remains null until verified. Existing token login and feedback log remain compatible.
+
+### Current portal sign-in
+The header account control is the sole sign-in entry. The old bottom owner panel and manual PAT browser form were removed at the owner's request. Click the verified signed-in account button to reveal Sign out. Private feedback storage and the daily automation reader remain unchanged. Earlier PAT setup instructions describe the legacy implementation, not the current UI.
