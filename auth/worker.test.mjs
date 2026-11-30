@@ -66,7 +66,7 @@ test('owner login, encrypted session, replay rejection, private feedback and log
   assert.ok(!row.payload.includes('test-access')&&!row.payload.includes('test-refresh'));
   assert.notEqual(row.id,l.session.split('=')[1]);
   const replay=await handle(req(l.cb,'GET',l.stateCookie,undefined,null),env);
-  assert.match(replay.headers.get('Location'),/auth=failed/);
+  assert.equal(replay.status,400);assert.match(await replay.text(),/Diagnostic: expired-state/);
   assert.equal(fake.exchanges,1);
   const s=await handle(req('/session','GET',l.session),env);
   assert.equal(s.status,200);assert.deepEqual(await s.json(),{connected:true,login:'Hoptune',votes:[],follows:[]});
@@ -84,12 +84,12 @@ test('owner login, encrypted session, replay rejection, private feedback and log
 test('non-owner and public repo fail closed',async t=>{
   stub(t,{owner:'stranger'});
   const {env,sql}=setup(),l=await login(env);
-  assert.equal(l.session,'');assert.match(l.response.headers.get('Location'),/auth=failed/);
+  assert.equal(l.session,'');assert.equal(l.response.status,400);assert.match(await l.response.text(),/Diagnostic: owner-or-repo-check/);
   assert.equal(sql.prepare('SELECT count(*) AS n FROM sessions').get().n,0);sql.close();
 });
 test('private repository required',async t=>{
   stub(t,{privateRepo:false});const {env,sql}=setup(),l=await login(env);
-  assert.equal(l.session,'');assert.match(l.response.headers.get('Location'),/auth=failed/);sql.close();
+  assert.equal(l.session,'');assert.equal(l.response.status,400);assert.match(await l.response.text(),/Diagnostic: owner-or-repo-check/);sql.close();
 });
 test('unauthenticated requests and untrusted origins cannot read feedback',async()=>{
   const {env,sql}=setup();
@@ -99,3 +99,7 @@ test('unauthenticated requests and untrusted origins cannot read feedback',async
   assert.equal((await handle(req('/feedback','POST','',{type:'astro-feedback-v1',arxiv_id:'2611.12345',vote:1}),env)).status,401);
   sql.close();
 });
+
+test('missing client secret has safe diagnostic and no session',async()=>{const {env,sql}=setup();delete env.GITHUB_CLIENT_SECRET;const l=await login(env);assert.equal(l.response.status,400);assert.match(await l.response.text(),/Diagnostic: missing-client-secret/);assert.equal(l.session,'');sql.close()});
+test('incorrect GitHub credentials expose only fixed diagnostic',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>new Response(JSON.stringify({error:'incorrect_client_credentials',error_description:'sensitive mock detail'})));const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: incorrect-client-credentials/);assert.ok(!body.includes('sensitive mock detail'));assert.equal(l.session,'');sql.close()});
+test('session encryption configuration error has fixed diagnostic',async t=>{stub(t);const {env,sql}=setup();env.SESSION_ENCRYPTION_KEY='bad';const l=await login(env);assert.match(await l.response.text(),/Diagnostic: session-encryption/);assert.equal(l.session,'');sql.close()});
