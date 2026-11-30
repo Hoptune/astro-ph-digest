@@ -23,7 +23,22 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           failed=0
-          for date in 2026-11-25 2026-11-24; do
+          python - <<'PY'
+          from recover_arxiv_date import parse_recent, CATEGORIES, request
+          import re, time
+          groups={}
+          for cat in CATEGORIES:
+              url=f"https://arxiv.org/list/{cat}/recent?skip=0&show=2000"
+              raw,header=request(url)
+              groups[cat],_=parse_recent(cat,url,raw,header,"2026-11-24")
+              time.sleep(3)
+          aggregate={p["id"] for p in groups["astro-ph"]}
+          subgroup={p["id"] for cat in CATEGORIES[1:] for p in groups[cat]}
+          print("Unmatched exact IDs:", sorted(aggregate-subgroup))
+          canonical=lambda i:re.sub(r"v\d+$","",i)
+          print("Unmatched canonical IDs:", sorted(set(map(canonical,aggregate))-set(map(canonical,subgroup))))
+          PY
+          for date in 2026-11-24; do
             if python recover_arxiv_date.py --date "$date" --root .; then
               git add "ingest/$date"
               git commit -m "Archive verified historical recent-list input for $date" && git push origin HEAD:arxiv-historical-recovery-2026-11-24-25 || exit 1
