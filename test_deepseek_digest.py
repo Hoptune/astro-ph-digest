@@ -265,3 +265,32 @@ class AlternativeTest(unittest.TestCase):
         manifest,rows=load_batch(self.root,self.date)
         self.assertEqual(manifest["paper_count"],2)
         self.assertEqual([p["id"] for p in rows],[self.p["id"]])
+
+    def test_shared_writing_targets_and_diagnostics(self):
+        from deepseek_digest import writing_input, narrative_diagnostics
+        rows=[]
+        for tier,n,expected,target in (("featured",230,[250,450],350),("high",140,[100,180],140),("standard",110,[50,100],75)):
+            p={**self.p,"section":SECTIONS[0],"topics":["cosmology"],"score":8,"editorial_tier":tier}
+            payload=writing_input(p)
+            self.assertEqual(payload["recommended_words"],expected)
+            self.assertEqual(payload["target_words"],target)
+            rows.append({**p,"narrative":"word "*n,"depth_note":""})
+        d=narrative_diagnostics(rows)
+        self.assertEqual(d["accepted_narratives"],3)
+        self.assertEqual(d["tiers"]["featured"]["below_range"],1)
+        self.assertEqual(d["tiers"]["high"]["within_range"],1)
+        self.assertEqual(d["tiers"]["standard"]["above_range"],1)
+        self.assertEqual(d["tiers"]["high"]["median_words"],140)
+        self.assertEqual(d["advisories"]["missing_depth_note"],1)
+        self.assertEqual(d["advisories"]["paragraph_structure"],1)
+        self.assertEqual(narrative_diagnostics([])["tiers"]["featured"]["median_words"],None)
+
+    def test_narrative_validation_does_not_emit_advisories(self):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        p={**self.p,"editorial_tier":"featured"}
+        output=StringIO()
+        with redirect_stdout(output):
+            result=validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":"A new estimate of S_8."}]})
+        self.assertEqual(len(result),1)
+        self.assertEqual(output.getvalue(),"")
