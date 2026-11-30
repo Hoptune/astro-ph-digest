@@ -1,0 +1,20 @@
+name: Test DeepSeek alternative digest
+on:
+  push:
+    branches: [main]
+    paths:
+      - deepseek_digest.py
+      - test_deepseek_digest.py
+      - .github/workflows/test-deepseek.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest -v test_deepseek_digest.py
