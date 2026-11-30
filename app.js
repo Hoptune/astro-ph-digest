@@ -35,63 +35,64 @@ function renderPaperMath(root){
 }
 const SECTIONS=['Cosmology & Galaxies','Stellar Evolution & Chemical Abundances','Other noteworthy papers'];
 const AUTHOR_PREVIEW=8;
+let area='';
 const absUrl=id=>'https://arxiv.org/abs/'+encodeURIComponent(pid(id));
 const pdfUrl=id=>'https://arxiv.org/pdf/'+encodeURIComponent(pid(id));
-function fmtDate(d,style='long'){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return d||'';const t=new Date(d+'T00:00:00Z');return t.toLocaleDateString('en-GB',style==='long'?{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}:style==='option'?{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}:{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
+function fmtDate(d,style='long'){if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))return d||'';const t=new Date(d+'T00:00:00Z');return t.toLocaleDateString('en-GB',style==='long'?{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}:{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'})}
 function extLink(text,href,cls){const a=node('a',text,cls);a.href=href;a.target='_blank';a.rel='noopener noreferrer';return a}
-function scoreBadge(score){const b=node('span',score.toFixed(1),'score'+(score>=8.5?' high':score>=7.5?' mid':''));b.append(node('small','/10'));b.title='Relevance score (not a measure of scientific quality)';return b}
-function authorLine(authors){const p=node('p',null,'authors');if(!authors.length)return p;const shown=authors.length>AUTHOR_PREVIEW+2?authors.slice(0,AUTHOR_PREVIEW):authors;p.append(shown.join(', '));if(shown.length<authors.length){p.append(' ');p.append(node('span','+ '+(authors.length-shown.length)+' more','more'))}return p}
+function authorText(authors){if(authors.length<=AUTHOR_PREVIEW+2)return authors.join(', ');return authors.slice(0,AUTHOR_PREVIEW).join(', ')+', et al. (+'+(authors.length-AUTHOR_PREVIEW)+')'}
+function renderTabs(pool){const box=$('section-tabs');box.replaceChildren();
+  for(const [value,label] of [['','All areas'],...SECTIONS.map(s=>[s,s])]){const n=value?pool.filter(p=>p.section===value).length:pool.length;if(value&&!n&&area!==value)continue;
+    const b=node('button',label,'tab');b.type='button';b.setAttribute('aria-pressed',String(area===value));b.append(node('span',' '+n,'count'));b.onclick=()=>{area=value;render()};box.append(b)}}
 function renderSummary(s,items){
-  if(likedOnly){const lead=node('section',null,'panel lead');lead.append(node('h2','Liked papers'),node('p','Your saved papers across the archive','lead-date'));const st=node('div',null,'lead-stats');st.append(node('span',items.length+' paper'+(items.length===1?'':'s')));lead.append(st);s.append(lead);return}
-  const lead=node('section',null,'panel lead');
-  lead.append(node('h2','Executive summary'),node('p',fmtDate(current.date),'lead-date'));
-  const st=node('div',null,'lead-stats'),papers=current.papers||[];
-  const stat=(n,l)=>{const sp=node('span');sp.append(node('b',String(n)),' '+l);return sp};
-  st.append(stat(papers.length,'papers'));
-  for(const [g,l] of [[SECTIONS[0],'cosmology & galaxies'],[SECTIONS[1],'stellar & abundances'],[SECTIONS[2],'other noteworthy']]){const n=papers.filter(p=>p.section===g).length;if(n)st.append(stat(n,l))}
-  lead.append(st,node('p',current.summary||'','lead-text'),node('small',current.ranking_method||'Initial relevance ranking','method'));
-  s.append(lead);
+  const block=node('section',null,'block');
+  if(likedOnly){block.append(node('h2','Liked papers'));const d=node('div',null,'indent');d.append(node('p',items.length+' saved paper'+(items.length===1?'':'s')+' across the archive.','meta'));block.append(d);s.append(block);return}
+  const papers=current.papers||[],d=node('div',null,'indent');
+  block.append(node('h2','Executive summary'));
+  const counts=SECTIONS.map(g=>[g,papers.filter(p=>p.section===g).length]).filter(([,n])=>n).map(([g,n])=>n+' '+g);
+  d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'),node('p',current.summary||'','summary-text'),node('small',current.ranking_method||'Initial relevance ranking','method'));
+  block.append(d);s.append(block);
   const recs=(current.top_recommendations||[]).map(id=>papers.find(x=>x.id===id)).filter(Boolean);
-  if(recs.length){const panel=node('section',null,'panel recs'),ol=node('ol',null,'rec-list');panel.append(node('h2','Recommended reading'));
-    for(const item of recs){const li=node('li'),a=node('a',item.title);a.href='#paper-'+pid(item.id);a.onclick=()=>{if(!document.getElementById('paper-'+pid(item.id))){$('search').value='';$('section').value='';render()}};li.append(a,node('small',[item.section,Number.isFinite(item.score)?item.score.toFixed(1)+'/10':''].filter(Boolean).join(' · '),'muted'));ol.append(li)}
-    panel.append(ol);s.append(panel)}
+  if(recs.length){const rb=node('section',null,'block'),ol=node('ol',null,'rec-list'),wrap=node('div',null,'indent');rb.append(node('h2','Recommended reading'));
+    for(const item of recs){const li=node('li'),a=node('a',item.title);a.href='#paper-'+pid(item.id);a.onclick=()=>{if(!document.getElementById('paper-'+pid(item.id))){$('search').value='';area='';render()}};
+      li.append(a,node('br'),node('span',[item.section,Number.isFinite(item.score)?'relevance '+item.score.toFixed(1)+'/10':''].filter(Boolean).join(' · '),'meta'));ol.append(li)}
+    wrap.append(ol);rb.append(wrap);s.append(rb)}
 }
 function renderCard(p){
-  const card=node('article','','paper');card.id='paper-'+pid(p.id);
-  const head=node('div',null,'paper-head'),h=node('h3');h.append(extLink(p.title,absUrl(p.id)));head.append(h);
-  if(Number.isFinite(p.score))head.append(scoreBadge(p.score));
-  const meta=node('div',null,'paper-meta');meta.append(node('span','arXiv:'+pid(p.id),'paper-id'));
-  if(p.kind&&p.kind!=='new')meta.append(node('span',p.kind,'tag'));
-  if(likedOnly&&p._date)meta.append(node('span',fmtDate(p._date,'short')));
-  meta.append(extLink('Abstract ↗',absUrl(p.id)),extLink('PDF ↗',pdfUrl(p.id)));
-  card.append(head,meta,authorLine(p.authors||[]));
-  if(p.topics?.length){const ul=node('ul',null,'topics');for(const t of p.topics)ul.append(node('li',t));card.append(ul)}
-  if(typeof p.narrative==='string'&&p.narrative.trim()){const story=node('div',null,'paper-story');for(const paragraph of p.narrative.trim().split(/\n\s*\n/))if(paragraph.trim())story.append(node('p',paragraph.trim()));if(p.evidence_level)story.append(node('small',p.evidence_level,'muted evidence'));card.append(story)}
+  const card=node('article');card.id='paper-'+pid(p.id);
+  const h=node('h3');h.append(extLink(p.title,absUrl(p.id)));card.append(h);
+  card.append(node('p',authorText(p.authors||[]),'authors'));
+  const meta=['arXiv:'+pid(p.id)];if(p.kind&&p.kind!=='new')meta.push(p.kind);if(likedOnly&&p._date)meta.push(fmtDate(p._date,'short'));if(Number.isFinite(p.score))meta.push('relevance '+p.score.toFixed(1)+'/10');if(p.topics?.length)meta.push(p.topics.join(', '));
+  const m=node('p',meta.join(' · '),'paper-meta');card.append(m);
+  const links=node('p',null,'paper-links');links.append(extLink('arXiv',absUrl(p.id)),extLink('PDF',pdfUrl(p.id)));card.append(links);
+  if(typeof p.narrative==='string'&&p.narrative.trim()){const story=node('div',null,'paper-story');for(const paragraph of p.narrative.trim().split(/\n\s*\n/))if(paragraph.trim())story.append(node('p',paragraph.trim()));if(p.evidence_level)story.append(node('p',p.evidence_level,'muted evidence'));card.append(story)}
   else{const dl=node('dl',null,'fields');for(const [k,l] of [['summary','Summary'],['methods','Methods'],['findings','Findings'],['limitations','Limitations'],['relevance','Relevance']])if(p[k])dl.append(node('dt',l),node('dd',p[k]));if(dl.childElementCount)card.append(dl)}
   const abstract=node('details',null,'paper-abstract');const original=typeof p.abstract==='string'&&p.abstract.trim();abstract.append(node('summary','Original abstract (arXiv)'));
   if(original){abstract.append(node('p',p.abstract,'abstract-text'));const abstractKey=(p._date||current.date)+'|'+p.id;abstract.open=expandedAbstracts.has(abstractKey);abstract.addEventListener('toggle',()=>{if(abstract.open)expandedAbstracts.add(abstractKey);else expandedAbstracts.delete(abstractKey)})}
   else abstract.append(node('p','Original text is not stored in this older report.','muted'),extLink('Read the original abstract on arXiv',absUrl(p.id)));
   card.append(abstract);
   if(token){const actions=node('div',null,'owner-actions'),v=votes.get(pid(p.id));
-    const up=button('👍 Like',v===1,()=>vote(p,1)),down=button('👎 Dislike',v===-1,()=>vote(p,-1));up.classList.add('vote-up');down.classList.add('vote-down');actions.append(up,down);
+    const up=button('Like',v===1,()=>vote(p,1)),down=button('Dislike',v===-1,()=>vote(p,-1));up.className=down.className='tab';actions.append(up,down);
     const authors=node('details',null,'follow');authors.append(node('summary','Follow or unfollow authors'));const names=node('div',null,'actions');
-    for(const name of p.authors||[]){const b=button((follows.get(key(name))?'✓ ':'+ ')+name,!!follows.get(key(name)),()=>follow(name));b.className='author';names.append(b)}
+    for(const name of p.authors||[]){const b=button((follows.get(key(name))?'✓ ':'+ ')+name,!!follows.get(key(name)),()=>follow(name));b.className='tab author';names.append(b)}
     authors.append(names);actions.append(authors);card.append(actions)}
   return card;
 }
 function render(){
   const s=$('summary'),out=$('papers');s.replaceChildren();out.replaceChildren();
-  if(!current){s.append(node('p','No daily reports published yet.','empty'));return}
+  if(!current){$('section-tabs').replaceChildren();s.append(node('p','No daily reports published yet.','empty'));return}
   let items=likedOnly?[...cache.entries()].flatMap(([d,r])=>(r.papers||[]).map(p=>({...p,_date:r.date||d}))).filter(p=>votes.get(pid(p.id))===1):current.papers||[];
   items=[...new Map(items.map(p=>[pid(p.id),p])).values()];
   renderSummary(s,items);renderPaperMath(s);
-  const q=$('search').value.trim().toLowerCase(),section=$('section').value;
-  items=items.filter(p=>(!section||p.section===section)&&[p.id,p.title,(p.authors||[]).join(' '),(p.topics||[]).join(' '),p.summary,p.narrative,p.abstract].join(' ').toLowerCase().includes(q)).sort((a,b)=>(b.score||0)-(a.score||0));
+  const q=$('search').value.trim().toLowerCase();
+  items=items.filter(p=>[p.id,p.title,(p.authors||[]).join(' '),(p.topics||[]).join(' '),p.summary,p.narrative,p.abstract].join(' ').toLowerCase().includes(q));
+  renderTabs(items);
+  items=items.filter(p=>!area||p.section===area).sort((a,b)=>(b.score||0)-(a.score||0));
   for(const group of SECTIONS){const groupItems=items.filter(p=>p.section===group);if(!groupItems.length)continue;
-    const sec=node('section',null,'group'),title=node('h2',group,'group-title');title.append(node('span',String(groupItems.length),'count'));sec.append(title);out.append(sec);
-    for(const p of groupItems){const card=renderCard(p);sec.append(card);renderPaperMath(card)}}
-  if(!items.length)out.append(node('p',q||section?'No papers match these filters.':'No papers to show.','empty'));
+    const sec=node('section',null,'group'),title=node('h2',group),list=node('div',null,'paper-list');title.append(node('span','('+groupItems.length+')','count'));sec.append(title,list);out.append(sec);
+    for(const p of groupItems){const card=renderCard(p);list.append(card);renderPaperMath(card)}}
+  if(!items.length)out.append(node('p',q||area?'No papers match these filters.':'No papers to show.','empty'));
 }
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
-$('connect').onclick=()=>connect().catch(e=>{disconnect();status(e.message)});$('disconnect').onclick=disconnect;$('search').oninput=render;$('section').onchange=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');load().catch(e=>status(e.message))};$('liked').onclick=async()=>{if(!token){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
-(async()=>{try{cfg=await json('config.json');dates=(await json('reports/index.json')).dates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse();for(const d of dates){const o=node('option',fmtDate(d,'option'));o.value=d;$('date').append(o)}const preview='preview-2026-08-10';try{await getReport(preview);dates.push(preview);const o=node('option','10 Aug 2026 · Historical test');o.value=preview;$('date').append(o)}catch(e){status('Historical test unavailable: '+e.message)}await load()}catch(e){status('Could not load portal: '+e.message)}})();
+$('connect').onclick=()=>connect().catch(e=>{disconnect();status(e.message)});$('disconnect').onclick=disconnect;$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');load().catch(e=>status(e.message))};$('liked').onclick=async()=>{if(!token){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
+(async()=>{try{cfg=await json('config.json');dates=(await json('reports/index.json')).dates.filter(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse();for(const d of dates){const o=node('option',fmtDate(d,'short'));o.value=d;$('date').append(o)}const preview='preview-2026-08-10';try{await getReport(preview);dates.push(preview);const o=node('option','10 Aug 2026 · Historical test');o.value=preview;$('date').append(o)}catch(e){status('Historical test unavailable: '+e.message)}await load()}catch(e){status('Could not load portal: '+e.message)}})();
