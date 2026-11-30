@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DatabaseSync} from 'node:sqlite';
+import {handle,normalizeEvent,foldFeedback} from './worker.mjs';
+
+const origin='https://auth.zwshao.com', portal='https://zwshao.com';
+function setup(){
+  const sql=new DatabaseSync(':memory:');
+  sql.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
+  const db={prepare(query){const statement=sql.prepare(query);return {bind(...args){return {first:async()=>statement.get(...args),run:async()=>statement.run(...args)}}}},batch:async jobs=>Promise.all(jobs.map(j=>j.run()))};
+  const env={DB:db,AUTH_ORIGIN:origin,PORTAL_ORIGIN:portal,PORTAL_URL:portal+'/astro-ph-digest/',OWNER:'Hoptune',OWNER_ID:'37148006',FEEDBACK_REPO:'Hoptune/astro-ph-feedback',FEEDBACK_ISSUE:'1',GITHUB_CLIENT_ID:'test-client',GITHUB_CLIENT_SECRET:'test-secret',SESSION_ENCRYPTION_KEY:Buffer.alloc(32,17).toString('base64url')};
+  return {env,sql};
+}
+function req(path,method='GET',cookie='',body,site=portal){return new Request(origin+path,{method,headers:{...(site?{Origin:site}:{}),...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})}
+function cookies(r,name){return r.headers.getSetCookie().find(s=>s.startsWith(name+'='))?.split(';')[0]||''}
+function stub(t,{owner='Hoptune',privateRepo=true}={}){
+  let exchanges=0,posts=[],comments=[];
+  t.mock.method(globalThis,'fetch',async(url,opts)=>{
+    const u=new URL(url);
+    const reply=data=>new Response(JSON.stringify(data),{headers:{'Content-Type':'application/json'}});
+    if(u.origin==='https://github.com'&&u.pathname==='/login/oauth/access_token'){
+      exchanges++;
+      assert.equal(opts.body.get('client_secret'),'test-secret');
+      assert.ok(opts.body.get('code_verifier')||opts.body.get('refresh_token'));
+      return reply({access_token:'test-access-'+exchanges,refresh_token:'test-refresh-'+exchanges,expires_in:3600});
+    }
+    assert.equal(u.origin,'https://api.github.com');
+    assert.match(opts.headers.Authorization,/^Bearer test-access-/);
+    if(u.pathname==='/user')return reply({login:owner,id:37148006});
+    if(u.pathname==='/repos/Hoptune/astro-ph-feedback')return reply({private:privateRepo,full_name:'Hoptune/astro-ph-feedback'});
+    if(u.pathname.endsWith('/issues/1/comments')){
+      if(opts.method==='POST'){const c={user:{login:owner},body:JSON.parse(opts.body).body};posts.push(c);comments.push(c);return reply(c)}
+      return reply(comments);
+    }
+    assert.fail('Unexpected request '+u.pathname);
+  });
+  return {posts,get exchanges(){return exchanges}};
+}
+async function login(env){
+  const start=await handle(req('/login','GET','',undefined,null),env);
+  assert.equal(start.status,303);
+  const stateCookie=cookies(start,'__Host-astro_state'),url=new URL(start.headers.get('Location'));
+  assert.equal(url.origin,'https://github.com');
+  assert.equal(url.searchParams.get('code_challenge_method'),'S256');
+  assert.ok(start.headers.getSetCookie()[0].includes('HttpOnly'));
+  const cb='/callback?code=fake-code&state='+url.searchParams.get('state');
+  const response=await handle(req(cb,'GET',stateCookie,undefined,null),env);
+  return {response,stateCookie,cb,session:cookies(response,'__Host-astro_session')};
+}
+test('strict event normalization and owner-only latest-wins feedback',()=>{
+  assert.equal(normalizeEvent({type:'astro-feedback-v1',arxiv_id:'2611.12345',vote:'1'}),null);
+  assert.equal(normalizeEvent({type:'astro-feedback-v1',arxiv_id:'../../secret',vote:1}),null);
+  assert.deepEqual(normalizeEvent({type:'astro-feedback-v1',arxiv_id:'2611.12345v2',vote:1,date:'ignored'}),{type:'astro-feedback-v1',arxiv_id:'2611.12345',vote:1});
+  const c=(login,vote)=>({user:{login},body:JSON.stringify({type:'astro-feedback-v1',arxiv_id:'2611.12345',vote})});
+  assert.deepEqual(foldFeedback([c('Hoptune',1),c('stranger',-1),c('Hoptune',0)],'Hoptune').votes,[['2611.12345',0]]);
+});
+test('owner login, encrypted session, replay rejection, private feedback and logout',async t=>{
+  const fake=stub(t),{env,sql}=setup();
+  const l=await login(env);
+  assert.ok(l.session);
+  assert.match(l.response.headers.get('Location'),/auth=connected/);
+  const cookie=l.response.headers.getSetCookie().find(s=>s.startsWith('__Host-astro_session='));
+  for(const flag of ['HttpOnly','Secure','SameSite=Lax','Max-Age=2592000'])assert.ok(cookie.includes(flag));
+  const row=sql.prepare('SELECT * FROM sessions').get();
+  assert.ok(!row.payload.includes('test-access')&&!row.payload.includes('test-refresh'));
+  assert.notEqual(row.id,l.session.split('=')[1]);
+  const replay=await handle(req(l.cb,'GET',l.stateCookie,undefined,null),env);
+  assert.match(replay.headers.get('Location'),/auth=failed/);
+  assert.equal(fake.exchanges,1);
+  const s=await handle(req('/session','GET',l.session),env);
+  assert.equal(s.status,200);assert.deepEqual(await s.json(),{connected:true,login:'Hoptune',votes:[],follows:[]});
+  assert.equal(s.headers.get('Access-Control-Allow-Origin'),portal);
+  const event={type:'astro-feedback-v1',arxiv_id:'2611.12345',vote:1};
+  assert.equal((await handle(req('/feedback','POST',l.session,event,'https://attacker.example'),env)).status,403);
+  assert.equal(fake.posts.length,0);
+  assert.equal((await handle(req('/feedback','POST',l.session,event),env)).status,200);
+  assert.equal(fake.posts.length,1);
+  assert.deepEqual((await (await handle(req('/session','GET',l.session),env)).json()).votes,[['2611.12345',1]]);
+  assert.equal((await handle(req('/logout','POST',l.session,{}),env)).status,200);
+  assert.equal((await handle(req('/session','GET',l.session),env)).status,401);
+  sql.close();
+});
+test('non-owner and public repo fail closed',async t=>{
+  stub(t,{owner:'stranger'});
+  const {env,sql}=setup(),l=await login(env);
+  assert.equal(l.session,'');assert.match(l.response.headers.get('Location'),/auth=failed/);
+  assert.equal(sql.prepare('SELECT count(*) AS n FROM sessions').get().n,0);sql.close();
+});
+test('private repository required',async t=>{
+  stub(t,{privateRepo:false});const {env,sql}=setup(),l=await login(env);
+  assert.equal(l.session,'');assert.match(l.response.headers.get('Location'),/auth=failed/);sql.close();
+});
+test('unauthenticated requests and untrusted origins cannot read feedback',async()=>{
+  const {env,sql}=setup();
+  assert.equal((await handle(req('/session'),env)).status,401);
+  const r=await handle(req('/session','GET','',undefined,'https://attacker.example'),env);
+  assert.equal(r.status,403);assert.equal(r.headers.get('Access-Control-Allow-Origin'),null);
+  assert.equal((await handle(req('/feedback','POST','',{type:'astro-feedback-v1',arxiv_id:'2611.12345',vote:1}),env)).status,401);
+  sql.close();
+});
