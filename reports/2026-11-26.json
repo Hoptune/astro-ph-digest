@@ -9,11 +9,36 @@
   },
   "summary": "254 unique records screened across astrophysics and neighboring categories; 63 relevant papers selected.",
   "highlights": [
-    "Primordial non-Gaussianity: empirical priors from small-scale clustering.",
-    "Galaxy clusters: joint DES/SPT cluster mass calibration.",
-    "Galaxy–halo connection: halo-spin correlations in IllustrisTNG.",
-    "Supernova remnants: nitrogen-rich circumstellar material around an oxygen-rich remnant.",
-    "Population III stars: ambiguity of elemental-abundance diagnostics."
+    {
+      "text": "Primordial non-Gaussianity: empirical priors from small-scale clustering.",
+      "paper_ids": [
+        "2611.34212"
+      ]
+    },
+    {
+      "text": "Galaxy clusters: joint DES/SPT cluster mass calibration.",
+      "paper_ids": [
+        "2611.33522"
+      ]
+    },
+    {
+      "text": "Galaxy–halo connection: halo-spin correlations in IllustrisTNG.",
+      "paper_ids": [
+        "2611.34111"
+      ]
+    },
+    {
+      "text": "Supernova remnants: nitrogen-rich circumstellar material around an oxygen-rich remnant.",
+      "paper_ids": [
+        "2611.34127"
+      ]
+    },
+    {
+      "text": "Population III stars: ambiguity of elemental-abundance diagnostics.",
+      "paper_ids": [
+        "2611.34789"
+      ]
+    }
   ],
   "ranking_method": "Provisional editorial topic/novelty/usefulness scores with neutral author prior and unavailable embedding weight reassigned to topic relevance; no numerical embeddings or owner feedback yet.",
   "top_recommendations": [
