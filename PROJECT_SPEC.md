@@ -213,3 +213,7 @@ The scheduled GPT digest, canonical archive and collector remain unchanged. For 
 ## 38. Actions permission diagnostics (2026-11-30)
 
 When the fixed DeepSeek workflow API returns 403 or 404, query the installation and repository inventory using the actual verified owner GitHub App user token. Return only allowlisted diagnostic identifiers plus the failed operation and HTTP status; never return tokens, raw upstream bodies or private repository inventories. Distinguish missing installation, missing digest repository, missing/read-only Actions permission, confirmed write permission and unavailable checks. No permission escalation, workflow execution, scheduled GPT change or archive update occurs as part of diagnostics. Owner must redeploy Cloudflare to activate the change.
+
+## 39. Robust DeepSeek screening and safe diagnostics
+
+Retry transient provider errors and empty or malformed API responses at most three times per request, respecting bounded Retry-After. Retry schema-invalid model decisions and highlights at most three times. If a screening batch remains invalid or truncated, split it recursively into smaller batches until valid or a single record fails; never skip a record or fabricate a decision. Do not split on authentication, balance, rate-limit exhaustion or other network failures. Print only safe fixed diagnostic codes, batch ordinal ranges and progress; never log raw model output or credentials. A failed digest is not published. A new run starts from scratch; no checkpoint reuse yet. Existing GPT schedule and archive are unchanged.
