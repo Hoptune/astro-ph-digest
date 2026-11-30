@@ -39,3 +39,16 @@ OAuth authorization code flow uses one-use state and PKCE, expiring state record
 Tests: node --test auth/worker.test.mjs (Node 22+; mocked GitHub and SQLite adapter, not a real OAuth/D1 deployment). Live integration remains to be verified.
 
 References: https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app and https://developers.cloudflare.com/pages/configuration/custom-domains/ and https://developers.cloudflare.com/pages/functions/advanced-mode/
+
+## Upgrade: owner-only webpage DeepSeek generation
+
+The initial feedback-only app setup above predates the DeepSeek controls. To enable them, edit your existing GitHub App → Permissions & events → Repository permissions → Actions: Read and write; retain Issues read/write and Metadata read-only. Save and approve the updated permissions in the app installation settings. Add Hoptune/astro-ph-digest to the selected repositories, retaining Hoptune/astro-ph-feedback; do not add other repositories. Configure DEEPSEEK_API_KEY in the public digest repository's Actions secrets (not Cloudflare). In the existing local auth directory:
+
+```sh
+git pull origin main
+npx wrangler d1 execute astro-ph-auth --remote --file=schema.sql
+sh build-pages.sh
+npx wrangler pages deploy dist --project-name astro-ph-auth --branch main
+```
+
+The migration is additive and preserves encrypted sessions. Sign out and back in if the new permissions are not reflected. Use the header Generate with DeepSeek button; choose a verified archived announcement date and model. Results remain separate GitHub workflow artifacts, not published GPT reports. No need to regenerate the client secret, encryption key or database. A paid run requires an explicit owner request. Verify dispatch and status only after the owner completes setup. Earlier feedback-only permission guidance is superseded for this feature.
