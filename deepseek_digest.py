@@ -336,9 +336,24 @@ def write_chunk(rows,ask,data,label,checkpoint=None):
     if len(pending)>1:
         try:
             answer=ask(WRITE_TASK,[item for p,item in pending])
-            entries=exact_entries(answer,"narratives",[p for p,item in pending])
+            raw=answer["narratives"]
+            require(isinstance(raw,list),"Invalid narrative list")
+            expected={p["id"] for p,item in pending}
+            entries={}
+            duplicates=set()
+            for entry in raw:
+                if not isinstance(entry,dict) or not isinstance(entry.get("id"),str):
+                    continue
+                pid=entry["id"]
+                if pid not in expected:
+                    continue
+                if pid in entries:
+                    duplicates.add(pid)
+                entries[pid]=entry
+            for pid in duplicates:
+                entries.pop(pid)
         except ProviderFailure as e:
-            if not e.retryable:
+            if not e.retryable or e.code not in ("response-truncated","response-not-complete","empty-response","invalid-json","invalid-api-envelope"):
                 raise
             entries={}
         except (ValueError,KeyError,TypeError,IndexError,AttributeError):
@@ -359,7 +374,7 @@ def write_chunk(rows,ask,data,label,checkpoint=None):
     for p,item in pending:
         code=hints.get(p["id"])
         def repair(task,items):
-            if code:
+            if code and task==WRITE_TASK:
                 task+="\nINITIAL VALIDATION REPAIR: "+code+". "+REPAIR_HINTS[code]
             return ask(task,items)
         result=validated_response(repair,WRITE_TASK,[item],
