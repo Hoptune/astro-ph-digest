@@ -42,6 +42,25 @@ def main():
             assert result == {"count":5,"display":2,"errors":0},result
             page.locator("#search").fill("")
             expect(page.locator("#papers article")).to_have_count(63)
+            # All areas must use one globally sorted list, not category blocks.
+            import json
+            report=json.loads((Path(__file__).resolve().parent/"reports/2026-11-26.json").read_text())
+            ordered=sorted(report["papers"],key=lambda p:-(p.get("score") or 0))
+            def expected_ids(papers):
+                import re
+                return ["paper-"+re.sub(r"v\d+$","",str(p["id"])) for p in papers]
+            def actual_ids():
+                return page.locator("#papers article").evaluate_all("(nodes) => nodes.map(n => n.id)")
+            expect(page.locator("#papers .group")).to_have_count(1)
+            assert actual_ids()==expected_ids(ordered), "All areas is not globally relevance-ranked"
+            for section in ("Cosmology & Galaxies","Stellar Evolution & Chemical Abundances","Other noteworthy papers"):
+                page.get_by_role("button",name=section).click()
+                selected=[p for p in ordered if p["section"]==section]
+                expect(page.locator("#papers article")).to_have_count(len(selected))
+                assert actual_ids()==expected_ids(selected), "Incorrect category ranking: "+section
+            page.get_by_role("button",name="All areas").click()
+            assert actual_ids()==expected_ids(ordered), "Global ranking not restored"
+            print("Global relevance and category ranking verified for",len(ordered),"papers")
             print("Rendered math nodes:",page.locator("#papers .katex").count())
             print("Fallback math errors:",page.locator("#papers .katex-error").count())
             browser.close()
