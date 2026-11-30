@@ -55,16 +55,37 @@ function renderSummary(s,items){
   const counts=SECTIONS.map(g=>[g,papers.filter(p=>p.section===g).length]).filter(([,n])=>n).map(([g,n])=>n+' '+g);
   d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'));
   if(typeof current.summary==='string'&&current.summary.trim())d.append(node('p',current.summary,'summary-text'));
-  const highlights=Array.isArray(current.highlights)?current.highlights.filter(h=>typeof h==='string'&&h.trim()):[];
-  if(highlights.length){const list=node('ul',null,'summary-highlights');for(const h of highlights)list.append(node('li',h));d.append(node('h3','Key highlights','summary-label'),list)}
-
+  const highlights=Array.isArray(current.highlights)?current.highlights:[];
+  const byId=new Map(papers.map(p=>[pid(p.id),p]));
+  const list=node('ul',null,'summary-highlights');
+  function paperLink(p,label){
+    const a=node('a',label,'highlight-link'),id='paper-'+pid(p.id);
+    a.href='#'+encodeURIComponent(id);a.title=p.title;
+    a.onclick=event=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      if(!document.getElementById(id)){$('search').value='';area='';render()}
+      const target=document.getElementById(id);if(!target)return;
+      event.preventDefault();history.replaceState(null,'',a.getAttribute('href'));
+      target.setAttribute('tabindex','-1');target.focus({preventScroll:true});target.scrollIntoView({block:'start'});
+    };
+    return a;
+  }
+  for(const h of highlights){
+    const label=typeof h==='string'?h:h?.text;
+    if(typeof label!=='string'||!label.trim())continue;
+    const linked=[...new Set(Array.isArray(h?.paper_ids)?h.paper_ids.filter(id=>typeof id==='string').map(pid):[])].map(id=>byId.get(id)).filter(Boolean);
+    const li=node('li');
+    if(linked.length===1)li.append(paperLink(linked[0],label));
+    else{
+      li.append(document.createTextNode(label));
+      if(linked.length){const refs=node('ul',null,'highlight-papers');for(const p of linked){const item=node('li');item.append(paperLink(p,p.title));refs.append(item)}li.append(refs)}
+    }
+    list.append(li);
+  }
+  if(list.childElementCount)d.append(node('h3','Key highlights','summary-label'),list);
   block.append(d);s.append(block);
-  const recs=(current.top_recommendations||[]).map(id=>papers.find(x=>x.id===id)).filter(Boolean);
-  if(recs.length){const rb=node('section',null,'block'),ol=node('ol',null,'rec-list'),wrap=node('div',null,'indent');rb.append(node('h2','Recommended reading'));
-    for(const item of recs){const li=node('li'),a=node('a',item.title);a.href='#paper-'+pid(item.id);a.onclick=()=>{if(!document.getElementById('paper-'+pid(item.id))){$('search').value='';area='';render()}};
-      li.append(a,node('br'),node('span',[item.section,Number.isFinite(item.score)?'relevance '+item.score.toFixed(1)+'/10':''].filter(Boolean).join(' · '),'meta'));ol.append(li)}
-    wrap.append(ol);rb.append(wrap);s.append(rb)}
 }
+
 function renderCard(p){
   const card=node('article');card.id='paper-'+pid(p.id);
   const h=node('h3');h.append(extLink(p.title,absUrl(p.id)));card.append(h);
