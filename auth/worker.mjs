@@ -20,16 +20,23 @@ function portal(env,status){const u=new URL(env.PORTAL_URL);u.searchParams.set("
 async function aes(env){const raw=unb64(env.SESSION_ENCRYPTION_KEY||"");if(raw.length!==32)throw new Error("Encryption key configuration");return crypto.subtle.importKey("raw",raw,"AES-GCM",false,["encrypt","decrypt"])}
 async function seal(env,id,data){const iv=crypto.getRandomValues(new Uint8Array(12));const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode(id)},await aes(env),enc.encode(JSON.stringify(data)));return b64(iv)+"."+b64(new Uint8Array(ciphertext))}
 async function unseal(env,id,payload){const [iv,body]=payload.split(".");const data=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(iv),additionalData:enc.encode(id)},await aes(env),unb64(body));return JSON.parse(dec.decode(data))}
-async function github(token,path,opts={}){const response=await fetch("https://api.github.com"+path,{...opts,redirect:"error",headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"astro-ph-digest-auth",...(opts.body?{"Content-Type":"application/json"}:{})}});if(!response.ok)throw new HttpError(response.status===401?401:502,"GitHub request failed");return response.json()}
+async function github(token,path,opts={}){const response=await fetch("https://api.github.com"+path,{...opts,redirect:"manual",headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"astro-ph-digest-auth",...(opts.body?{"Content-Type":"application/json"}:{})}});if(!response.ok)throw new HttpError(response.status===401?401:502,"GitHub request failed");return response.json()}
 class AuthFailure extends Error { constructor(reason){super(reason);this.reason=reason} }
 async function exchange(env,params){
   if(!env.GITHUB_CLIENT_SECRET)throw new AuthFailure("missing-client-secret");
-  const response=await fetch("https://github.com/login/oauth/access_token",{method:"POST",redirect:"error",headers:{"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,...params})});
-  if(!response.ok)throw new HttpError(502,"GitHub token service unavailable");
-  const t=await response.json();
+  // Cloudflare compatibility dates before fetch_redirect_error do not support
+  // redirect:"error". Manual mode never forwards the secret to a redirect.
+  let response;
+  try{response=await fetch("https://github.com/login/oauth/access_token",{method:"POST",redirect:"manual",headers:{"Accept":"application/json","Content-Type":"application/x-www-form-urlencoded","User-Agent":"astro-ph-digest-auth"},body:new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,client_secret:env.GITHUB_CLIENT_SECRET,...params})})}
+  catch{throw new AuthFailure("token-network")}
+  if(response.status>=300&&response.status<400)throw new AuthFailure("token-unexpected-redirect");
+  let t;try{t=await response.json()}catch{throw new AuthFailure("token-non-json-"+response.status)}
+  if(!t||typeof t!=="object")throw new AuthFailure("token-invalid-response");
+
   if(t.error==="incorrect_client_credentials")throw new AuthFailure("incorrect-client-credentials");
   if(t.error==="bad_verification_code")throw new AuthFailure("invalid-authorization-code");
   if(t.error==="redirect_uri_mismatch")throw new AuthFailure("redirect-uri-mismatch");
+  if(!response.ok)throw new AuthFailure("token-http-"+response.status);
   if(!t.access_token)throw new HttpError(401,"GitHub authorization required");
   if(!t.refresh_token||!Number.isFinite(Number(t.expires_in))||Number(t.expires_in)<=0)throw new AuthFailure("expiring-tokens-required");
   return {access:t.access_token,refresh:t.refresh_token,accessExpires:now()+Number(t.expires_in)}
