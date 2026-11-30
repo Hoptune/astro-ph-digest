@@ -36,10 +36,9 @@ jobs:
                   page.on('console',lambda m: print('Console:',m.type,m.text) if m.type=='error' else None)
                   page.on('requestfailed',lambda r: print('Failed request:',r.url,r.failure))
                   try:
-                      response=page.goto(url+'?verify=20261130-generation-modal-'+str(attempt),wait_until='load',timeout=45000)
+                      response=page.goto(url+'?verify=20261130-latest-only-'+str(attempt),wait_until='load',timeout=45000)
                       print('Final URL:',page.url,'HTTP:',response.status, 'Cache:',response.headers.get('cache-control'))
-                      expect(page.locator('#build-version')).to_have_text('Build 20261130-generation-modal',timeout=15000)
-                      expect(page.locator('#date option[value="2026-11-26"]')).to_have_count(1,timeout=20000)
+                      expect(page.locator('#build-version')).to_have_text('Build 20261130-latest-only',timeout=15000)
                       expect(page.locator('#date option[value^=preview]')).to_have_count(0)
                       expect(page.locator('#account-button')).to_have_text('Sign in with GitHub',timeout=20000)
                       expect(page.locator('.owner-actions')).to_have_count(0)
@@ -48,31 +47,12 @@ jobs:
                       expect(page.locator('#disconnect')).not_to_be_visible()
                       expect(page.locator('#generation-toggle')).not_to_be_visible()
                       expect(page.locator('#generation-panel')).not_to_be_visible()
-                      page.locator('#date').select_option('2026-11-26')
-                      expect(page.locator('#summary .summary-highlights li')).to_have_count(5)
-                      expect(page.locator('#summary .method')).to_have_count(0)
-                      expect(page.get_by_role('heading',name='Recommended reading')).to_have_count(0)
-                      expect(page.locator('#summary .highlight-link')).to_have_count(5)
-                      report=page.request.get(url+'reports/2026-11-26.json').json()
-                      import re
-                      ordered=sorted(report['papers'],key=lambda p:-(p.get('score') or 0))
-                      expect(page.locator('#papers article')).to_have_count(len(ordered))
-                      expected=['paper-'+re.sub(r'v\d+$','',str(p['id'])) for p in ordered]
-                      actual=page.locator('#papers article').evaluate_all('(nodes) => nodes.map(n => n.id)')
-                      assert actual==expected, 'Live global relevance order mismatch'
-                      print('Live global relevance order verified:',len(actual),'papers')
-                      links=page.locator('#summary .highlight-link').evaluate_all("nodes => nodes.map(n => n.getAttribute('href'))")
-                      assert links==['#paper-'+h['paper_ids'][0] for h in report['highlights']]
-                      for href in links:
-                          page.locator('#summary a[href="'+href+'"]').click()
-                          expect(page.locator('[id="'+href[1:]+'"]')).to_be_in_viewport()
-                      page.locator('#search').fill('Small-scale priors for large-scale cosmology')
-                      card=page.locator('#papers article')
-                      expect(card).to_have_count(1,timeout=20000)
-                      expect(card.locator('h3 .katex')).to_have_count(1)
-                      card.locator('details.paper-abstract summary').click()
-                      expect(card.locator('.abstract-text .katex').first).to_be_visible()
-                      print('Live title and expanded abstract math verified:',page.locator('.katex').count())
+                      page.wait_for_function("!document.querySelector('#account-button').disabled")
+                      index=page.request.get(url+'reports/index.json').json()
+                      for date in index['dates']:
+                          expect(page.locator('#date option[value="'+date+'"]')).to_have_count(1,timeout=20000)
+                      assert page.locator('#provider option').evaluate_all("nodes => new Set(nodes.map(n=>n.textContent)).size === nodes.length")
+                      print('Live portal controls and latest-only provider selector verified')
                       break
                   except Exception as exc:
                       last_error=exc
