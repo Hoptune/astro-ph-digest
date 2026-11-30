@@ -8,7 +8,7 @@ async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)th
 function disconnect(){epoch++;sessionConnected=false;votes.clear();follows.clear();likedOnly=false;$('liked').setAttribute('aria-pressed','false');render()}
 function authBase(){if(!cfg?.authBase)return '';try{const u=new URL(cfg.authBase);return u.origin==='https://auth.zwshao.com'&&u.pathname==='/'?u.origin:''}catch{return ''}}
 function connected(){return sessionConnected}
-function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;updateDeepseek();updateGpt()}
+function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;updateDeepseek()}
 async function sessionApi(path,opts={}){const base=authBase();if(!base)throw Error('GitHub sign-in is not configured');const r=await fetch(base+path,{...opts,credentials:'include',cache:'no-store',headers:{...(opts.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){let message='Authentication service HTTP '+r.status;try{const data=await r.json();if(typeof data.error==='string')message=data.error}catch{}const e=Error(message);e.status=r.status;throw e}return r.json()}
 
 let deepseekBusy=false,deepseekTimer=null,deepseekPendingUntil=0,deepseekActive=false;
@@ -16,7 +16,7 @@ function updateDeepseek(){
   const panel=$('generation-panel');if(!panel)return;
   panel.hidden=!connected();
   $('generation-toggle').hidden=!connected();
-  if(!connected()){panel.open=false;clearTimeout(deepseekTimer);deepseekTimer=null;deepseekPendingUntil=0;deepseekActive=false;$('deepseek-runs').replaceChildren();$('deepseek-status').textContent='';$('deepseek-result').hidden=true}
+  if(!connected()){panel.open=false;$('generation-toggle').setAttribute('aria-expanded','false');clearTimeout(deepseekTimer);deepseekTimer=null;deepseekPendingUntil=0;deepseekActive=false;$('deepseek-runs').replaceChildren();$('deepseek-status').textContent='';$('deepseek-result').hidden=true}
   updateGenerationSubmit();
 }
 function deepseekError(e){if(e.status===401){disconnect();status('Please sign in again.');return} $('deepseek-status').textContent=e.message}
@@ -57,35 +57,6 @@ async function startDeepseek(event){
     const a=$('deepseek-result');a.href=Number.isSafeInteger(data.id)&&data.id>0?'https://github.com/Hoptune/astro-ph-digest/actions/runs/'+data.id:'https://github.com/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml';a.hidden=false;
   }catch(err){if(e===epoch&&connected())deepseekError(err)}
   finally{if(e===epoch){deepseekBusy=false;updateDeepseek();refreshDeepseek()}else deepseekBusy=false}
-}
-
-let gptBusy=false,gptPending=null,gptChecked=false;
-function updateGpt(){
-  $('generation-toggle').hidden=!connected();$('generation-panel').hidden=!connected();
-  if(!connected()){$('generation-panel').open=false;$('generation-toggle').setAttribute('aria-expanded','false');gptPending=null;gptChecked=false;$('chatgpt-status').textContent='';$('chatgpt-result').hidden=true}
-  updateGenerationSubmit();
-  $('chatgpt-refresh').disabled=gptBusy;
-}
-function displayGptRequest(request){
-  if(request&&(!Number.isSafeInteger(request.number)||request.number<1||!validReportDate(request.date)))throw Error('Invalid request response');
-  gptPending=request||null;gptChecked=true;
-  const a=$('chatgpt-result');a.hidden=!gptPending;
-  if(gptPending){a.href='https://github.com/Hoptune/astro-ph-digest/pull/'+gptPending.number;$('chatgpt-status').textContent='Request open for '+gptPending.date+'. ChatGPT processing requires your configured Work task. Check that task for execution status.'}
-  else $('chatgpt-status').textContent='No open request. Choose a verified archived announcement date.';
-}
-async function refreshGpt(){
-  if(!connected()||gptBusy)return;const e=epoch;gptBusy=true;updateGpt();
-  try{const r=await sessionApi('/chatgpt/request');if(e!==epoch||!connected())return;displayGptRequest(r.request)}
-  catch(err){if(e===epoch){gptChecked=false;if(err.status===401){disconnect();status('Please sign in again.')}else $('chatgpt-status').textContent=err.message}}
-  finally{gptBusy=false;updateGpt()}
-}
-async function startGpt(event){
-  event.preventDefault();if(!connected()||gptBusy||!gptChecked||gptPending)return;
-  const date=$('generation-date').value,e=epoch;if(!validReportDate(date))return;
-  gptBusy=true;updateGpt();$('chatgpt-status').textContent='Opening request…';
-  try{const r=await sessionApi('/chatgpt/request',{method:'POST',body:JSON.stringify({date})});if(e!==epoch||!connected())return;if(!r.accepted||!r.request)throw Error('Request not confirmed. Refresh before retrying.');displayGptRequest(r.request)}
-  catch(err){if(e===epoch){gptChecked=false;if(err.status===401){disconnect();status('Please sign in again.')}else $('chatgpt-status').textContent=err.message}}
-  finally{gptBusy=false;updateGpt()}
 }
 
 async function restoreSession(){if(!authBase()){accountChecking=false;updateAccount();return;}const e=epoch;try{const data=await sessionApi('/session');if(e!==epoch)return;if(!data.connected||key(data.login)!==key(cfg.owner))throw Error('Owner session verification failed');sessionConnected=true;votes=new Map(data.votes);follows=new Map(data.follows);render()}catch(err){if(e===epoch&&err.status!==401)status('GitHub sign-in unavailable. Please try again.')}finally{accountChecking=false;updateAccount()}}
@@ -248,13 +219,12 @@ function render(){
 }
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
 function updateGenerationSubmit(){
-  const gpt=$('generation-model').value==='gpt';
-  $('generation-submit').disabled=!connected()||(gpt?(gptBusy||!gptChecked||!!gptPending):(deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil));
-  $('generation-help').textContent=gpt?'ChatGPT uses a verified archived announcement and a GitHub request signal. Automatic processing requires a connected Work trigger; a request alone does not start generation.':'DeepSeek uses API credit and saves a separate provider report. Recent historical listings may have coverage limitations.';
+  $('generation-submit').disabled=!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil;
+  $('generation-help').textContent='DeepSeek uses API credit and saves a separate provider report. Recent historical listings may have coverage limitations.';
 }
 $('generation-model').onchange=updateGenerationSubmit;
-$('generation-toggle').onclick=()=>{if(!connected())return;const panel=$('generation-panel');panel.open=!panel.open;$('generation-toggle').setAttribute('aria-expanded',String(panel.open));if(panel.open){if(!$('generation-date').value)$('generation-date').value=$('date').value||'';refreshGpt();refreshDeepseek();$('generation-date').focus()}else{clearTimeout(deepseekTimer);deepseekTimer=null}};
-$('generation-form').onsubmit=event=>$('generation-model').value==='gpt'?startGpt(event):startDeepseek(event);
-$('chatgpt-refresh').onclick=refreshGpt;$('deepseek-refresh').onclick=refreshDeepseek;
+$('generation-toggle').onclick=()=>{if(!connected())return;const panel=$('generation-panel');panel.open=!panel.open;$('generation-toggle').setAttribute('aria-expanded',String(panel.open));if(panel.open){if(!$('generation-date').value)$('generation-date').value=$('date').value||'';refreshDeepseek();$('generation-date').focus()}else{clearTimeout(deepseekTimer);deepseekTimer=null}};
+$('generation-form').onsubmit=startDeepseek;
+$('deepseek-refresh').onclick=refreshDeepseek;
 $('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';rebuildSelectors();load()};$('provider').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';load()};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.flatMap(reportEntries).map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
 (async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}gptDates=(await json('reports/index.json')).dates.filter(validReportDate).sort().reverse();rebuildSelectors(gptDates[0],'gpt');await refreshArchive();await load();await restoreSession()}catch(e){accountChecking=false;updateAccount();status('Could not load portal: '+e.message)}})();
