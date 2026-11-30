@@ -45,3 +45,17 @@ class AlternativeTest(unittest.TestCase):
     def test_bad_highlight(self):
         with self.assertRaises(ValueError):
             validate_highlights({"highlights":[{"text":"test","paper_ids":["fake"]}]},[self.p])
+
+    def test_historical_coverage_is_explicit(self):
+        self.m.update(coverage_mode="historical-recent",complete_astro_ph=False,complete_recent_astro_ph=True,coverage_limitation="Replacement coverage not guaranteed.")
+        for row in self.m["listings"]:
+            row.update(date=self.date,listing_type="recent")
+        (self.base/"manifest.json").write_text(json.dumps(self.m))
+        r=generate(self.root,self.date,"deepseek-flash",lambda task,data:{"decisions":[{"id":self.p["id"],"include":False}]})
+        self.assertEqual(r["coverage"]["mode"],"historical-recent")
+        self.assertIn("Replacement coverage not guaranteed.",r["summary"])
+        self.assertTrue(r["source"].endswith("/recent"))
+        self.m["complete_recent_astro_ph"]=False
+        (self.base/"manifest.json").write_text(json.dumps(self.m))
+        with self.assertRaises(ValueError):
+            load_batch(self.root,self.date)
