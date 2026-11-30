@@ -169,6 +169,65 @@ def checked(ok,code,paper_id=None):
     if not ok:
         raise EditorialValidation(code,paper_id)
 
+def stable_hash(value):
+    return hashlib.sha256(json.dumps(value,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+
+class Checkpoint:
+    """Only validated, public-data stage results; no credentials or raw API envelopes."""
+    def __init__(self,path,identity):
+        self.path=path
+        self.identity=identity
+        self.entries={}
+        if path is not None and path.is_file():
+            try:
+                doc=json.loads(path.read_text(encoding="utf-8"))
+                if doc.get("identity")==identity and isinstance(doc.get("entries"),dict):
+                    self.entries=doc["entries"]
+                    print("Compatible checkpoint loaded",flush=True)
+                else:
+                    print("Checkpoint incompatible; starting fresh",flush=True)
+            except (ValueError,OSError,AttributeError,TypeError):
+                print("Checkpoint unreadable; starting fresh",flush=True)
+    def key(self,task,data):
+        return stable_hash([task,data])
+    def store(self,k,value):
+        if self.path is None:
+            return
+        self.entries[k]=value
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        tmp=self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"identity":self.identity,"entries":self.entries},ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        tmp.replace(self.path)
+
+def checkpoint_payload(task,data,result):
+    if task.startswith("STAGE 1"):
+        return {"screening":result}
+    if task.startswith("STAGE 2"):
+        lookup={p["id"]:p for p in result}
+        fields=("section","topics","topic_score","novelty_score","usefulness_score")
+        return {"decisions":[{"id":p["id"],"include":p["id"] in lookup}|({k:lookup[p["id"]][k] for k in fields} if p["id"] in lookup else {}) for p in data]}
+    if task.startswith("STAGE 3"):
+        return {"narratives":[{k:p[k] for k in ("id","narrative","depth_note")} for p in result]}
+    if task.startswith("STAGE 4"):
+        return {"highlights":[{k:h[k] for k in ("text","paper_ids")} for h in result]}
+    raise ValueError("Unknown checkpoint stage")
+
+def checkpointed_response(ask,task,data,validate,label,checkpoint):
+    if checkpoint is None or checkpoint.path is None:
+        return validated_response(ask,task,data,validate,label)
+    k=checkpoint.key(task,data)
+    if k in checkpoint.entries:
+        try:
+            result=validate(checkpoint.entries[k])
+        except (ValueError,KeyError,TypeError,IndexError,AttributeError):
+            print(label+": invalid checkpoint entry; regenerating",flush=True)
+        else:
+            print(label+": resumed from validated checkpoint",flush=True)
+            return result
+    result=validated_response(ask,task,data,validate,label)
+    checkpoint.store(k,checkpoint_payload(task,data,result))
+    return result
+
 def validated_response(ask,task,data,validate,label):
     correction=""
     for attempt in range(3):
@@ -244,15 +303,15 @@ def validate_screening(rows,answer):
         result.append({"id":p["id"],"include":d["include"],"rationale":d["rationale"]}|score_values(d))
     return result
 
-def stage_chunk(rows,ask,task,data,validate,label):
+def stage_chunk(rows,ask,task,data,validate,label,checkpoint=None):
     try:
-        return validated_response(ask,task,data,lambda answer:validate(rows,answer),label)
+        return checkpointed_response(ask,task,data,lambda answer:validate(rows,answer),label,checkpoint)
     except ProviderFailure as e:
         if not e.retryable or len(rows)==1:
             raise
         mid=len(rows)//2
         print(f"{label}: splitting into {mid} and {len(rows)-mid} records",flush=True)
-        return stage_chunk(rows[:mid],ask,task,data[:mid],validate,label+"-a")+stage_chunk(rows[mid:],ask,task,data[mid:],validate,label+"-b")
+        return stage_chunk(rows[:mid],ask,task,data[:mid],validate,label+"-a",checkpoint)+stage_chunk(rows[mid:],ask,task,data[mid:],validate,label+"-b",checkpoint)
 
 def global_rank(rows,answer):
     decisions=exact_entries(answer,"decisions",rows)
@@ -307,7 +366,7 @@ def concise_highlights(value,papers):
     return h
 
 
-def generate(root,date,model,ask):
+def generate(root,date,model,ask,checkpoint_path=None):
     scope="standard"
     m,all_rows=load_batch(root,date)
     historical=m.get("coverage_mode")=="historical-recent"
@@ -315,24 +374,25 @@ def generate(root,date,model,ask):
     for p in rows:
         p["kind"]=next(x["kind"] for x in p["listings"] if x["category"]=="astro-ph" and (historical or x["kind"] in ("new","cross-list")))
     print(f"Screening scope: {scope}; {len(rows)}/{len(all_rows)} collected records selected for screening",flush=True)
+    checkpoint=Checkpoint(checkpoint_path,{"version":1,"date":date,"model":model,"contract":contract_hash(),"implementation":hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),"input":stable_hash([m,all_rows])})
     screened=[]
     for start in range(0,len(rows),12):
         chunk=rows[start:start+12]
         data=[{k:p[k] for k in ("id","title","abstract","subjects","kind")} for p in chunk]
-        screened.extend(stage_chunk(chunk,ask,SCREEN_TASK,data,validate_screening,f"screen-{start+1}-{start+len(chunk)}"))
+        screened.extend(stage_chunk(chunk,ask,SCREEN_TASK,data,validate_screening,f"screen-{start+1}-{start+len(chunk)}",checkpoint))
         print(f"Screened {min(start+12,len(rows))}/{len(rows)} records",flush=True)
     initial={p["id"]:p for p in screened}
     # One global calibration includes initial exclusions as well as candidates.
     rank_data=[{k:p[k] for k in ("id","title","abstract","subjects","kind")}|{"initial":initial[p["id"]]} for p in rows]
-    ranked=validated_response(ask,RANK_TASK,rank_data,lambda answer:global_rank(rows,answer),"global-ranking") if rows else []
+    ranked=checkpointed_response(ask,RANK_TASK,rank_data,lambda answer:global_rank(rows,answer),"global-ranking",checkpoint) if rows else []
     print(f"Globally ranked {len(ranked)} selected papers",flush=True)
     selected=[]
     for start in range(0,len(ranked),3):
         chunk=ranked[start:start+3]
         data=[{k:p[k] for k in ("id","title","abstract","section","topics","score","editorial_tier")} for p in chunk]
-        selected.extend(stage_chunk(chunk,ask,WRITE_TASK,data,validate_narratives,f"write-{start+1}-{start+len(chunk)}"))
+        selected.extend(stage_chunk(chunk,ask,WRITE_TASK,data,validate_narratives,f"write-{start+1}-{start+len(chunk)}",checkpoint))
         print(f"Written {min(start+3,len(ranked))}/{len(ranked)} narratives",flush=True)
-    highlights=validated_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights") if selected else []
+    highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
     return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"editorial_version":"1.0","editorial_sha256":contract_hash(),"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
@@ -342,12 +402,13 @@ def main():
     parser.add_argument("--model",choices=MODELS,default="deepseek-flash")
     parser.add_argument("--ingest-root",type=Path,required=True)
     parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("--checkpoint",type=Path)
     args=parser.parse_args()
     key=os.environ.get("DEEPSEEK_API_KEY")
     if not key:
         parser.error("Configure DEEPSEEK_API_KEY as an Actions secret")
     try:
-        result=generate(args.ingest_root,args.date,args.model,lambda task,data:call_api(args.model,key,task,data))
+        result=generate(args.ingest_root,args.date,args.model,lambda task,data:call_api(args.model,key,task,data),checkpoint_path=args.checkpoint)
         args.out.parent.mkdir(parents=True,exist_ok=True)
         args.out.write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n")
     except ProviderFailure as e:
