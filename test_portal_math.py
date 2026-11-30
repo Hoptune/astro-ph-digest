@@ -121,13 +121,12 @@ def main():
             expect(page.locator("#deepseek-toggle")).to_be_visible()
             page.locator("#deepseek-toggle").click()
             expect(page.locator("#deepseek-date")).to_have_value("2026-11-26")
-            expect(page.locator("#deepseek-scope")).to_have_value("standard")
-            page.locator("#deepseek-scope").select_option("extended")
+            expect(page.locator("#deepseek-scope")).to_have_count(0)
             page.locator("#deepseek-model").select_option("deepseek-v4-pro")
             page.locator("#deepseek-submit").click()
             expect(page.locator("#deepseek-status")).to_contain_text("Request accepted")
             expect(page.locator("#deepseek-runs")).to_contain_text("Running")
-            assert dispatches==[{"date":"2026-11-26","model":"deepseek-v4-pro","scope":"extended"}]
+            assert dispatches==[{"date":"2026-11-26","model":"deepseek-v4-pro"}]
             expect(page.locator("#deepseek-submit")).to_be_disabled()
             page.locator("#account-button").click()
             expect(page.locator(".owner-panel")).to_have_count(0)
