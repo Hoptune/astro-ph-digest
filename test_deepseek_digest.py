@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk
+from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -11,7 +11,7 @@ class AlternativeTest(unittest.TestCase):
         self.date="2026-11-26"
         self.base=self.root/"ingest"/self.date
         self.base.mkdir(parents=True)
-        self.p={"id":"2611.12345","title":"Original title","authors":["A. Author"],"abstract":"Original abstract","subjects":"astro-ph.CO","kind":"new","source":"https://arxiv.org/abs/2611.12345"}
+        self.p={"id":"2611.12345","title":"Original title","authors":["A. Author"],"abstract":"Original abstract","subjects":"astro-ph.CO","kind":"new","listings":[{"category":"astro-ph","kind":"new"}],"source":"https://arxiv.org/abs/2611.12345"}
         self.m={"date":self.date,"source_policy":"official arXiv only","complete_astro_ph":True,"paper_count":1,"files":["ingest/"+self.date+"/papers-01.jsonl"],"listings":[{"category":c,"url":"https://arxiv.org/list/"+c+"/new"} for c in CATEGORIES]}
         (self.base/"manifest.json").write_text(json.dumps(self.m))
         (self.base/"papers-01.jsonl").write_text(json.dumps(self.p)+"\n")
@@ -51,6 +51,8 @@ class AlternativeTest(unittest.TestCase):
         for row in self.m["listings"]:
             row.update(date=self.date,listing_type="recent")
         (self.base/"manifest.json").write_text(json.dumps(self.m))
+        self.p["listings"]=[{"category":"astro-ph","kind":"recent-list"}]
+        (self.base/"papers-01.jsonl").write_text(json.dumps(self.p)+"\n")
         r=generate(self.root,self.date,"deepseek-flash",lambda task,data:{"decisions":[{"id":self.p["id"],"include":False}]})
         self.assertEqual(r["coverage"]["mode"],"historical-recent")
         self.assertIn("Replacement coverage not guaranteed.",r["summary"])
@@ -91,3 +93,19 @@ class AlternativeTest(unittest.TestCase):
     def test_invalid_single_record_fails_closed(self):
         with self.assertRaisesRegex(ProviderFailure,"records-61-61:schema-validation"):
             screen_chunk([self.p],lambda task,data:{"decisions":[]},60)
+
+    def test_scope_filters_aggregate_not_subcategories(self):
+        def row(i,category,kind):
+            return {"id":str(i),"listings":[{"category":category,"kind":kind}]}
+        rows=[row(1,"astro-ph","new"),row(2,"astro-ph","cross-list"),row(3,"astro-ph","replacement"),row(4,"astro-ph.CO","new"),row(5,"gr-qc","new")]
+        self.assertEqual([p["id"] for p in select_scope(rows,"new")],["1"])
+        self.assertEqual([p["id"] for p in select_scope(rows,"standard")],["1","2"])
+        self.assertEqual(select_scope(rows,"extended"),rows)
+    def test_historical_scope_primary_proxy(self):
+        rows=[{"id":"1","listings":[{"category":"astro-ph","kind":"recent-list"}],"recent_primary_category":"astro-ph.CO"},{"id":"2","listings":[{"category":"astro-ph","kind":"recent-list"}],"recent_primary_category":"gr-qc"},{"id":"3","listings":[{"category":"hep-ph","kind":"recent-list"}],"recent_primary_category":"hep-ph"}]
+        self.assertEqual([p["id"] for p in select_scope(rows,"new",True)],["1"])
+        self.assertEqual([p["id"] for p in select_scope(rows,"standard",True)],["1","2"])
+        self.assertEqual(select_scope(rows,"extended",True),rows)
+        rows[0].pop("recent_primary_category")
+        with self.assertRaises(ValueError):
+            select_scope(rows,"new",True)
