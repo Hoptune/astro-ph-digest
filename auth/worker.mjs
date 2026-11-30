@@ -86,10 +86,37 @@ const DIGEST_REPO="Hoptune/astro-ph-digest",DEEPSEEK_WORKFLOW="deepseek-alternat
 const actionsPath="/repos/"+DIGEST_REPO+"/actions/workflows/"+DEEPSEEK_WORKFLOW;
 const MODELS=new Set(["deepseek-flash","deepseek-v4-pro"]);
 function validDate(date){if(typeof date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(date))return false;const d=new Date(date+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===date&&date<=new Date().toISOString().slice(0,10)}
+// Diagnose the installation associated with the actual user OAuth token.
+async function installationDiagnosis(token){
+  const get=async path=>{
+    const r=await fetch("https://api.github.com"+path,{redirect:"manual",headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"astro-ph-digest-auth"}});
+    if(!r.ok)throw Error("installation-check");
+    return r.json();
+  };
+  try{
+    const data=await get("/user/installations?per_page=100");
+    if(!Array.isArray(data.installations))return "installation-check-unavailable";
+    const own=data.installations.filter(i=>String(i.account?.id)==="37148006");
+    if(!own.length)return "no-owner-installation";
+    for(const i of own){
+      if(!Number.isSafeInteger(i.id)||i.id<=0)continue;
+      if(i.suspended_at)return "installation-suspended";
+      for(let page=1;page<=10;page++){
+        const result=await get("/user/installations/"+i.id+"/repositories?per_page=100&page="+page);
+        if(!Array.isArray(result.repositories))return "installation-check-unavailable";
+        if(result.repositories.some(r=>key(r.full_name||"")===key(DIGEST_REPO)))return i.permissions?.actions==="write"?"actions-write-confirmed":i.permissions?.actions==="read"?"actions-read-only":i.permissions?"actions-not-granted":"installation-permissions-unavailable";
+        if(result.repositories.length<100)break;
+        if(page===10)return "installation-check-unavailable";
+      }
+    }
+    return "digest-repository-not-installed";
+  }catch{return "installation-check-unavailable"}
+}
+
 async function actionsRequest(token,path,body){
   let r;try{r=await fetch("https://api.github.com"+path,{method:body?"POST":"GET",redirect:"manual",headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json","X-GitHub-Api-Version":"2026-03-10","User-Agent":"astro-ph-digest-auth",...(body?{"Content-Type":"application/json"}:{})},...(body?{body:JSON.stringify(body)}:{})})}catch{throw new HttpError(502,"GitHub Actions unavailable; check recent runs before retrying.")}
   if(r.status===401)throw new HttpError(401,"Sign in again.");
-  if(r.status===403||r.status===404)throw new HttpError(403,"Check GitHub App Actions read/write permission and installation on astro-ph-digest.");
+  if(r.status===403||r.status===404){const diagnosis=await installationDiagnosis(token);throw new HttpError(403,"GitHub Actions "+(body?"dispatch":"run-list")+" HTTP "+r.status+"; diagnostic: "+diagnosis+".") }
   if(!r.ok)throw new HttpError(502,"GitHub Actions request failed; check recent runs before retrying.");
   if(r.status===204)return null;
   try{return await r.json()}catch{throw new HttpError(502,"Unexpected GitHub Actions response; check recent runs before retrying.")}
