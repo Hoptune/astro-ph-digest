@@ -59,14 +59,29 @@ def fetch(category):
         shown, total = (int(x.replace(",", "")) for x in count.groups())
         if shown != total:
             raise ValueError(f"{category}: truncated listing {shown}/{total}")
-        # Section headings and lists can be wrapped in separate containers.
-        dl = header.find_next(["dl", "h3"])
-        if dl is None or dl.name != "dl":
-            if total == 0:
-                blocks.append({"kind":kind,"count":0})
-                continue
-            raise ValueError(f"{category}: missing section list")
-        terms, descs = dl.find_all("dt", recursive=False), dl.find_all("dd", recursive=False)
+        # The aggregate listing may split one submission section across
+        # multiple lists (including category subheadings). Traverse the
+        # entire section, stopping only at the next submission-type header.
+        terms, descs = [], []
+        pending = False
+        for tag in header.next_elements:
+            name = getattr(tag, "name", None)
+            if name == "h3":
+                label = clean(tag).lower()
+                if ("new submissions" in label or
+                    ("cross" in label and "list" in label) or
+                    "replacement" in label):
+                    break
+            if name == "dt" and tag.select_one('a[href^="/abs/"]'):
+                if pending:
+                    raise ValueError(f"{category}: missing description for previous paper")
+                terms.append(tag)
+                pending = True
+            elif name == "dd" and pending and tag.select_one(".list-title"):
+                descs.append(tag)
+                pending = False
+        if pending:
+            raise ValueError(f"{category}: missing final description")
         if len(terms) != total or len(descs) != total:
             raise ValueError(f"{category}: parsed {len(terms)} IDs/{len(descs)} descriptions, expected {total}")
         for term, desc in zip(terms, descs):
