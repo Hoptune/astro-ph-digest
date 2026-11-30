@@ -1,40 +1,5 @@
 {
   "version": 1,
-  "reports": [
-    {
-      "date": "2026-11-26",
-      "model": "deepseek-v4-pro",
-      "run_id": 46375464212,
-      "scope": "standard",
-      "paper_count": 43
-    },
-    {
-      "date": "2026-11-26",
-      "model": "deepseek-v4-pro",
-      "run_id": 46363943853,
-      "scope": "standard",
-      "paper_count": 43
-    },
-    {
-      "date": "2026-11-25",
-      "model": "deepseek-v4-pro",
-      "run_id": 46372303315,
-      "scope": "standard",
-      "paper_count": 43
-    },
-    {
-      "date": "2026-11-25",
-      "model": "deepseek-v4-pro",
-      "run_id": 46362443214,
-      "scope": "standard",
-      "paper_count": 35
-    },
-    {
-      "date": "2026-11-25",
-      "model": "deepseek-flash",
-      "run_id": 46360458560,
-      "scope": "legacy-extended",
-      "paper_count": 44
-    }
-  ]
+  "reports": [],
+  "cleared_through_run_id": 46375464212
 }
