@@ -133,3 +133,13 @@ details>summary{cursor:pointer}
 
 .highlight-link{text-decoration:underline;text-underline-offset:.18rem}
 .highlight-papers{padding-left:1.15rem;margin:.2rem 0 .4rem;font-size:.94rem}
+
+.deepseek-panel{margin:.25rem 1rem 1rem;padding:.65rem 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.deepseek-panel[hidden]{display:none!important}
+.deepseek-panel>summary{font-weight:600;cursor:pointer}
+.deepseek-panel form{margin:.6rem 0}
+.deepseek-panel h3{font-size:.95rem;margin:0}
+.deepseek-panel a{text-decoration:underline;text-underline-offset:.18rem}
+#deepseek-runs{padding-left:1.2rem;margin:.4rem 0}
+#deepseek-runs li{margin:.25rem 0;font-size:.9rem}
+@media(max-width:560px){.deepseek-panel{margin-left:.25rem;margin-right:.25rem}}
