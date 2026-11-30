@@ -1,0 +1,7 @@
+__pycache__/
+.venv/
+.env
+votes.json
+follows.json
+history.json
+private/
