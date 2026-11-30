@@ -59,15 +59,23 @@ def archive_report(root, report, date, model, run_id, legacy=False):
     index_path=base/"index.json"
     index=json.loads(index_path.read_text())
     require(index.get("version")==1 and isinstance(index["reports"],list),"Invalid archive index")
+    if run_id<=index.get("cleared_through_run_id",0):
+        print("Ignoring run retired by archive reset",flush=True)
+        return
     dest=base/date/model/f"{run_id}.json"
     entry={"date":date,"model":model,"run_id":run_id,"scope":coverage["scope"],"paper_count":len(papers)}
     previous=next((x for x in index["reports"] if x["run_id"]==run_id),None)
     if previous:
         require(previous==entry and dest.exists() and json.loads(dest.read_text())==report,"Existing run conflicts with archive")
         return
-    require(not dest.exists(),"Unindexed report exists")
+    current=[x for x in index["reports"] if (x["date"],x["model"])==(date,model)]
+    if any(x["run_id"]>run_id for x in current):
+        print("Ignoring superseded run",flush=True)
+        return
+    require(not dest.exists() or json.loads(dest.read_text())==report,"Unindexed report conflicts")
     dest.parent.mkdir(parents=True,exist_ok=True)
     dest.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n")
+    index["reports"]=[x for x in index["reports"] if (x["date"],x["model"])!=(date,model)]
     index["reports"].append(entry)
     index["reports"].sort(key=lambda x:(x["date"],x["model"],x["run_id"]),reverse=True)
     index_path.write_text(json.dumps(index,indent=2)+"\n")
