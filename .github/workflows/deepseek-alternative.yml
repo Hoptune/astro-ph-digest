@@ -1,4 +1,5 @@
 name: Generate DeepSeek alternative digest
+run-name: DeepSeek · ${{ inputs.date }} · ${{ inputs.model }}
 on:
   workflow_dispatch:
     inputs:
@@ -21,7 +22,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   alternative:
-    if: github.actor == 'Hoptune' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Hoptune/astro-ph-digest' && github.actor == 'Hoptune' && github.triggering_actor == 'Hoptune' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
