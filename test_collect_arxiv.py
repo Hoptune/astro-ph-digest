@@ -1,4 +1,9 @@
 import unittest
+import tempfile
+import json
+from pathlib import Path
+from unittest.mock import patch
+import collect_arxiv
 from collect_arxiv import parse_listing, NOW
 
 def row(pid, abstract=True):
@@ -41,6 +46,20 @@ class ListingRegressionTests(unittest.TestCase):
     def test_zero_section(self):
         rows=parse('<h3>New submissions (showing 0 of 0 entries)</h3><h3>Cross-lists (showing 1 of 1 entries)</h3><dl>'+row("2611.00001")+'</dl>')
         self.assertEqual(rows[0]["kind"],"cross-list")
+
+    def test_collection_only_requests_astro_ph(self):
+        calls=[]
+        def fetch(cat):
+            calls.append(cat)
+            p={"id":"2611.00001","title":"Example","authors":["A. Author"],"abstract":"An abstract.","subjects":"astro-ph.CO","kind":"new","listing":cat,"source":"https://arxiv.org/abs/2611.00001"}
+            return NOW.date().isoformat(),[p],{"category":cat,"count":1}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(collect_arxiv,"ROOT",Path(tmp)), patch.object(collect_arxiv,"fetch",side_effect=fetch), patch.object(collect_arxiv.time,"sleep"):
+            collect_arxiv.main()
+            manifest=json.loads((Path(tmp)/"latest.json").read_text())
+            self.assertEqual(manifest["paper_count"],1)
+            self.assertEqual(manifest["collection_scope"],"astro-ph-only")
+        self.assertEqual(calls,list(collect_arxiv.CATEGORIES))
+        self.assertEqual(len(calls),7)
 
 if __name__=="__main__":
     unittest.main()
