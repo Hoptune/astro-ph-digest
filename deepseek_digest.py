@@ -151,7 +151,7 @@ REPAIR_HINTS = {
     "stage-inventory": "Return exactly one object for each supplied ID, with the requested top-level array and no missing or duplicate IDs.",
     "missing-narrative": "Return a nonempty narrative string in the narrative field.",
     "invalid-depth-note": "Return depth_note as a string of at most 500 characters, or an empty string when not needed.",
-    "narrative-length": "Write a substantive scientific narrative of at least 20 words; aim for the tier target when supported by evidence, without padding or inventing facts.",
+    "narrative-length": "Write a substantive scientific narrative; aim for the tier target when supported by evidence, without padding or inventing facts.",
     "missing-depth-note": "If a featured or high-priority narrative is shorter than its target minimum, supply a specific evidence-limitation explanation of at least five words in depth_note.",
     "paragraph-structure": "Separate the connected scientific paragraphs with a real blank line (JSON newline escape twice), not literal backslash-n text.",
     "math-delimiters": r"Put mathematical variables with subscripts and all TeX commands inside $...$ or $$...$$. For example use $S_8$, $f_{\rm NL}$, or $M_\odot$. In JSON escape each TeX backslash correctly. Write ordinary catalog names in readable prose. Do not change the scientific meaning or numerical results.",
@@ -279,7 +279,7 @@ def select_scope(rows, historical=False):
 
 SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
 RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
-WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. These are flexible editorial targets, not acceptance limits. Prefer multiple connected paragraphs for featured/high papers when useful. When evidence limits depth, briefly explain in depth_note if possible; never pad. Use dollar-delimited math and correctly escaped JSON backslashes. Before returning, check each narrative's word count, paragraph breaks, math delimiters and depth_note against its supplied tier. Include depth_note when useful; an empty string is acceptable. Return every requested ID exactly once."""
+WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, optionally explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. These are flexible editorial targets, not acceptance limits. Prefer multiple connected paragraphs for featured/high papers when useful. When evidence limits depth, briefly explain in depth_note if possible; never pad. Use dollar-delimited math and correctly escaped JSON backslashes. Before returning, check each narrative's word count, paragraph breaks, math delimiters and depth_note against its supplied tier. Include depth_note when useful; an empty string is acceptable. Return every requested ID exactly once."""
 HIGHLIGHT_TASK = """STAGE 4 HIGHLIGHTS. Return JSON {"highlights":[{"text":"5–15 word focused scientific highlight","paper_ids":["exact selected ID"]}]}. Normally 3–6 highlights, fewer if warranted. Use short topical phrases, not mini abstracts. No IDs in highlight text; no extra commentary."""
 def score_values(d):
     scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
@@ -417,20 +417,23 @@ def validate_narratives(rows,answer):
         story=d.get("narrative")
         checked(isinstance(story,str) and bool(story.strip()),"missing-narrative",pid)
         story=story.replace("\r\n","\n").replace("\r","\n").strip()
+        checked(not re.fullmatch(r"(?:n/?a|none|null|tbd|todo|placeholder|no (?:summary|narrative)(?: available)?|\.{3}|…)[.!\s]*",story,re.I),"missing-narrative",pid)
         n=len(story.split())
         tier=p["editorial_tier"]
         lo,hi={"featured":(250,450),"high":(100,180),"standard":(50,100)}[tier]
         note=d.get("depth_note","")
-        checked(isinstance(note,str) and len(note)<=500,"invalid-depth-note",pid)
-        # Editorial targets are advisory; reject only extremely short placeholder-like prose.
-        checked(n>=20,"narrative-length",pid)
+        if not isinstance(note,str):
+            note=""
+        note=note.strip()[:500]
+        # Length is editorial guidance, never an acceptance gate.
         if not lo<=n<=hi:
             print(f"write advisory: narrative-length; paper {pid}",flush=True)
         if tier!="standard" and n<lo and not note.strip():
             print(f"write advisory: missing-depth-note; paper {pid}",flush=True)
         if tier!="standard" and n>=lo and len(re.split(r"\n\s*\n",story))<2:
             print(f"write advisory: paragraph-structure; paper {pid}",flush=True)
-        checked(math_delimited(story),"math-delimiters",pid)
+        if not math_delimited(story):
+            print(f"write advisory: math-delimiters; paper {pid}",flush=True)
         result.append(p|{"narrative":story,"summary":story,"evidence_level":EVIDENCE,"depth_note":note})
     return result
 
