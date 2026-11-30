@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+import statistics
 import time
 import urllib.request
 import urllib.error
@@ -282,7 +283,12 @@ def select_scope(rows, historical=False):
 
 SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
 RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
-WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, optionally explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. These are flexible editorial targets, not acceptance limits. Prefer multiple connected paragraphs for featured/high papers when useful. When evidence limits depth, briefly explain in depth_note if possible; never pad. Use dollar-delimited math and correctly escaped JSON backslashes. Before returning, check each narrative's word count, paragraph breaks, math delimiters and depth_note against its supplied tier. Include depth_note when useful; an empty string is acceptable. Return every requested ID exactly once."""
+NARRATIVE_TARGETS = {"featured":(250,450,350),"high":(100,180,140),"standard":(50,100,75)}
+def writing_input(p):
+    lo,hi,target=NARRATIVE_TARGETS[p["editorial_tier"]]
+    return {k:p[k] for k in ("id","title","abstract","section","topics","score","editorial_tier")}|{"recommended_words":[lo,hi],"target_words":target}
+
+WRITE_TASK = """STAGE 3 WRITE. Apply the shared Stage 3 scientific narrative template independently to each input paper. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific prose","depth_note":""}]}. Each input includes editorial_tier, recommended_words and target_words. Aim near target_words, adjusting to available evidence; these are recommendations, not hard limits. The word count refers only to narrative prose. Use only the supplied abstract; never invent details or include the evidence note in the narrative. Prefer dollar-delimited math with properly escaped JSON backslashes. Optional depth_note may explain evidence-limited depth. Return every requested ID exactly once."""
 HIGHLIGHT_TASK = """STAGE 4 HIGHLIGHTS. Return JSON {"highlights":[{"text":"5–15 word focused scientific highlight","paper_ids":["exact selected ID"]}]}. Normally 3–6 highlights, fewer if warranted. Use short topical phrases, not mini abstracts. No IDs in highlight text; no extra commentary."""
 def score_values(d):
     scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
@@ -421,24 +427,34 @@ def validate_narratives(rows,answer):
         checked(isinstance(story,str) and bool(story.strip()),"missing-narrative",pid)
         story=story.replace("\r\n","\n").replace("\r","\n").strip()
         checked(not re.fullmatch(r"(?:n/?a|none|null|tbd|todo|placeholder|no (?:summary|narrative)(?: available)?|\.{3}|…)[.!\s]*",story,re.I),"missing-narrative",pid)
-        n=len(story.split())
-        tier=p["editorial_tier"]
-        lo,hi={"featured":(250,450),"high":(100,180),"standard":(50,100)}[tier]
         note=d.get("depth_note","")
         if not isinstance(note,str):
             note=""
         note=note.strip()[:500]
-        # Length is editorial guidance, never an acceptance gate.
-        if not lo<=n<=hi:
-            print(f"write advisory: narrative-length; paper {pid}",flush=True)
-        if tier!="standard" and n<lo and not note.strip():
-            print(f"write advisory: missing-depth-note; paper {pid}",flush=True)
-        if tier!="standard" and n>=lo and len(re.split(r"\n\s*\n",story))<2:
-            print(f"write advisory: paragraph-structure; paper {pid}",flush=True)
-        if not math_delimited(story):
-            print(f"write advisory: math-delimiters; paper {pid}",flush=True)
         result.append(p|{"narrative":story,"summary":story,"evidence_level":EVIDENCE,"depth_note":note})
     return result
+
+def narrative_diagnostics(papers):
+    """Measure final accepted narratives once, including restored checkpoints."""
+    by_tier={}
+    advisories={"math_delimiters":0,"missing_depth_note":0,"paragraph_structure":0}
+    for tier,(lo,hi,target) in NARRATIVE_TARGETS.items():
+        group=[p for p in papers if p["editorial_tier"]==tier]
+        counts=[len(p["narrative"].split()) for p in group]
+        by_tier[tier]={"count":len(group),"recommended_words":[lo,hi],"target_words":target,
+                       "min_words":min(counts) if counts else None,
+                       "median_words":statistics.median(counts) if counts else None,
+                       "max_words":max(counts) if counts else None,
+                       "below_range":sum(n<lo for n in counts),
+                       "within_range":sum(lo<=n<=hi for n in counts),
+                       "above_range":sum(n>hi for n in counts)}
+        for p,n in zip(group,counts):
+            story=p["narrative"]
+            advisories["math_delimiters"]+=int(not math_delimited(story))
+            advisories["missing_depth_note"]+=int(tier!="standard" and n<lo and not p.get("depth_note","").strip())
+            advisories["paragraph_structure"]+=int(tier!="standard" and n>=lo and len(re.split(r"\n\s*\n",story))<2)
+    return {"accepted_narratives":len(papers),"tiers":by_tier,"advisories":advisories,
+            "word_count_method":"whitespace-separated narrative words"}
 
 def concise_highlights(value,papers):
     h=validate_highlights(value,papers)
@@ -469,12 +485,14 @@ def generate(root,date,model,ask,checkpoint_path=None):
     selected=[]
     for start in range(0,len(ranked),3):
         chunk=ranked[start:start+3]
-        data=[{k:p[k] for k in ("id","title","abstract","section","topics","score","editorial_tier")} for p in chunk]
+        data=[writing_input(p) for p in chunk]
         selected.extend(write_chunk(chunk,ask,data,f"write-{start+1}-{start+len(chunk)}",checkpoint))
         print(f"Written {min(start+3,len(ranked))}/{len(ranked)} narratives",flush=True)
+    diagnostics=narrative_diagnostics(selected)
+    print("Editorial diagnostics: "+json.dumps(diagnostics,sort_keys=True),flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()
