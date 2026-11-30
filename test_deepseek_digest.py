@@ -233,3 +233,34 @@ class AlternativeTest(unittest.TestCase):
         self.assertEqual(len(calls),1)
         self.assertEqual(result[0]["id"],self.p["id"])
         self.assertFalse(Checkpoint(path,{"model":"deepseek-v4-pro"}).entries)
+
+    def test_writing_repairs_only_invalid_paper(self):
+        from deepseek_digest import write_chunk, Checkpoint
+        rows=[{**self.p,"editorial_tier":"high"},
+              {**self.p,"id":"2611.12346","editorial_tier":"high"}]
+        story="A scientific sentence about cosmology. "*12
+        calls=[]
+        def ask(task,data):
+            calls.append([p["id"] for p in data])
+            return {"narratives":[{"id":p["id"],"narrative":story,
+                     "depth_note":"" if len(data)>1 and p==rows[1] else
+                     "The abstract supplies limited methodological details."} for p in data]}
+        path=self.root/"individual.json"
+        result=write_chunk(rows,ask,rows,"write-test",Checkpoint(path,{"test":1}))
+        self.assertEqual(calls,[[p["id"] for p in rows],[rows[1]["id"]]])
+        self.assertEqual([p["id"] for p in result],[p["id"] for p in rows])
+        calls.clear()
+        write_chunk(rows,ask,rows,"write-test",Checkpoint(path,{"test":1}))
+        self.assertEqual(calls,[])
+
+    def test_writing_does_not_split_rate_limit(self):
+        from deepseek_digest import write_chunk
+        rows=[{**self.p,"editorial_tier":"high"},
+              {**self.p,"id":"2611.12346","editorial_tier":"high"}]
+        calls=[]
+        def ask(task,data):
+            calls.append(data)
+            raise ProviderFailure("http-429",True)
+        with self.assertRaises(ProviderFailure):
+            write_chunk(rows,ask,rows,"write-test")
+        self.assertEqual(len(calls),1)
