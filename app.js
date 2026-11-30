@@ -53,7 +53,11 @@ function renderSummary(s,items){
   const papers=current.papers||[],d=node('div',null,'indent');
   block.append(node('h2','Executive summary'));
   const counts=SECTIONS.map(g=>[g,papers.filter(p=>p.section===g).length]).filter(([,n])=>n).map(([g,n])=>n+' '+g);
-  d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'),node('p',current.summary||'','summary-text'),node('small',current.ranking_method||'Initial relevance ranking','method'));
+  d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'));
+  if(typeof current.summary==='string'&&current.summary.trim())d.append(node('p',current.summary,'summary-text'));
+  const highlights=Array.isArray(current.highlights)?current.highlights.filter(h=>typeof h==='string'&&h.trim()):[];
+  if(highlights.length){const list=node('ul',null,'summary-highlights');for(const h of highlights)list.append(node('li',h));d.append(node('h3','Key highlights','summary-label'),list)}
+
   block.append(d);s.append(block);
   const recs=(current.top_recommendations||[]).map(id=>papers.find(x=>x.id===id)).filter(Boolean);
   if(recs.length){const rb=node('section',null,'block'),ol=node('ol',null,'rec-list'),wrap=node('div',null,'indent');rb.append(node('h2','Recommended reading'));
