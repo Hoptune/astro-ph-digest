@@ -1,0 +1,83 @@
+{
+  "date": "2026-11-25",
+  "retrieved_at_utc": "2026-11-30T09:14:00.721951+00:00",
+  "source_policy": "official arXiv only",
+  "paper_count": 97,
+  "files": [
+    "ingest/2026-11-25/papers-01.jsonl",
+    "ingest/2026-11-25/papers-02.jsonl",
+    "ingest/2026-11-25/papers-03.jsonl",
+    "ingest/2026-11-25/papers-04.jsonl",
+    "ingest/2026-11-25/papers-05.jsonl"
+  ],
+  "listings": [
+    {
+      "category": "astro-ph",
+      "url": "https://arxiv.org/list/astro-ph/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:08:45 GMT",
+      "sha256": "86c0a5f627b22aef46f78755fca7d07952640c05696e4783aa9853d5819acb44",
+      "count": 97,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.CO",
+      "url": "https://arxiv.org/list/astro-ph.CO/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:08:48 GMT",
+      "sha256": "be4d77528d4959e224fd18cb6371c1c57acb7b69561fba1a7c1dd21cb275840b",
+      "count": 24,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.GA",
+      "url": "https://arxiv.org/list/astro-ph.GA/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:08:52 GMT",
+      "sha256": "48a5655bdf18ee101601ecbbe3adff40d10729fba69eb1ae082801512fa253bb",
+      "count": 25,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.SR",
+      "url": "https://arxiv.org/list/astro-ph.SR/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:08:55 GMT",
+      "sha256": "3500faae288165cd1f9f4f55b7db21b3618a34ba7a95f0eefa1611b611179727",
+      "count": 24,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.HE",
+      "url": "https://arxiv.org/list/astro-ph.HE/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:08:58 GMT",
+      "sha256": "9f0c756b11475f1aa4df847b52f2da2566dd8b8207d65376f743c7bd39efdcba",
+      "count": 18,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.EP",
+      "url": "https://arxiv.org/list/astro-ph.EP/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:09:01 GMT",
+      "sha256": "108fe500c1eacd898239b49c9369ca834ef6186f41f7f258841b157c6969af02",
+      "count": 21,
+      "listing_type": "recent"
+    },
+    {
+      "category": "astro-ph.IM",
+      "url": "https://arxiv.org/list/astro-ph.IM/recent?skip=0&show=2000",
+      "date": "2026-11-25",
+      "http_date": "Mon, 30 Nov 2026 09:09:05 GMT",
+      "sha256": "ad14cd4536d9b8a71d876e85628bf29a8922143e90f31661e741d05c6ad15a19",
+      "count": 20,
+      "listing_type": "recent"
+    }
+  ],
+  "collection_scope": "astro-ph-aggregate-only",
+  "complete_astro_ph": false,
+  "complete_recent_astro_ph": true,
+  "coverage_mode": "historical-recent",
+  "coverage_limitation": "Historical recovery from arXiv's dated recent listings; original replacement and cross-list announcement coverage is not guaranteed. Abstracts are retrieved at recovery time, not necessarily the versions available on that date."
+}
