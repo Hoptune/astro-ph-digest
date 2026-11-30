@@ -74,6 +74,8 @@ def main():
             expect(page.locator("#summary .method")).to_have_count(0)
             expect(page.locator("#summary")).not_to_contain_text("Provisional editorial")
             details=card.locator("details.paper-abstract")
+            expect(card.first.locator(".paper-links + details.paper-abstract + .paper-story")).to_have_count(1)
+            expect(card.first.locator("details.paper-abstract")).not_to_have_attribute("open", "")
             expect(details).not_to_have_attribute("open","")
             details.locator("summary").click()
             expect(details.locator(".katex").first).to_be_visible()

@@ -89,7 +89,7 @@ article h3{font-size:1.15rem;margin:0 0 .25rem;line-height:1.3}
 @media(max-width:560px){.fields{grid-template-columns:1fr;gap:0}.fields dd{margin-bottom:.4rem}}
 
 details>summary{cursor:pointer}
-.paper-abstract{margin:.4rem 0 0}
+.paper-abstract{margin:.4rem 0 .9rem}
 .paper-abstract>summary{font-weight:500;text-decoration:underline;text-underline-offset:.18rem;width:max-content;max-width:100%}
 .abstract-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.65;margin:.5rem 0 0;padding-left:.85rem;border-left:2px solid var(--line);max-width:80ch}
 
