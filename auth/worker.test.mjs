@@ -14,8 +14,8 @@ function setup(){
 }
 function req(path,method='GET',cookie='',body,site=portal){return new Request(origin+path,{method,headers:{...(site?{Origin:site}:{}),...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})}
 function cookies(r,name){return r.headers.getSetCookie().find(s=>s.startsWith(name+'='))?.split(';')[0]||''}
-function stub(t,{owner='Hoptune',privateRepo=true}={}){
-  let exchanges=0,posts=[],comments=[];
+function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=false}={}){
+  let exchanges=0,posts=[],comments=[],dispatches=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
     assert.equal(opts.redirect,"manual","Use Cloudflare-compatible redirect mode without forwarding credentials");
     const u=new URL(url);
@@ -26,7 +26,19 @@ function stub(t,{owner='Hoptune',privateRepo=true}={}){
       assert.ok(opts.body.get('code_verifier')||opts.body.get('refresh_token'));
       return reply({access_token:'test-access-'+exchanges,refresh_token:'test-refresh-'+exchanges,expires_in:3600});
     }
+    if(u.origin==='https://raw.githubusercontent.com'){
+      assert.equal(opts.headers.Authorization,undefined);
+      if(u.pathname!=='/Hoptune/astro-ph-digest/arxiv-ingest/ingest/2026-11-26/manifest.json')return new Response(null,{status:404});
+      return reply({date:'2026-11-26',source_policy:'official arXiv only',complete_astro_ph:true,paper_count:254,files:['chunk']});
+    }
     assert.equal(u.origin,'https://api.github.com');
+    if(u.pathname==='/repos/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml/runs'){
+      if(actionsDenied)return new Response(null,{status:403});
+      return reply({workflow_runs:activeRun?[{id:123,actor:{id:37148006},event:'workflow_dispatch',head_branch:'main',status:'in_progress',display_title:'DeepSeek test'}]:[]});
+    }
+    if(u.pathname==='/repos/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml/dispatches'){
+      dispatches.push(JSON.parse(opts.body));return reply({workflow_run_id:456});
+    }
     assert.match(opts.headers.Authorization,/^Bearer test-access-/);
     if(u.pathname==='/user')return reply({login:owner,id:37148006});
     if(u.pathname==='/repos/Hoptune/astro-ph-feedback')return reply({private:privateRepo,full_name:'Hoptune/astro-ph-feedback'});
@@ -36,7 +48,7 @@ function stub(t,{owner='Hoptune',privateRepo=true}={}){
     }
     assert.fail('Unexpected request '+u.pathname);
   });
-  return {posts,get exchanges(){return exchanges}};
+  return {posts,dispatches,get exchanges(){return exchanges}};
 }
 async function login(env){
   const start=await handle(req('/login','GET','',undefined,null),env);
@@ -108,3 +120,7 @@ test('session encryption configuration error has fixed diagnostic',async t=>{stu
 test('unexpected OAuth redirects are rejected without forwarding credentials',async t=>{const {env,sql}=setup();let calls=0;t.mock.method(globalThis,'fetch',async(url,opts)=>{calls++;assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://untrusted.example/'}})});const l=await login(env);assert.match(await l.response.text(),/Diagnostic: token-unexpected-redirect/);assert.equal(calls,1);assert.equal(l.session,'');sql.close()});
 test('network failure gets distinct safe diagnostic',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>{throw new Error('private error detail')});const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: token-network/);assert.ok(!body.includes('private error detail'));sql.close()});
 test('non-JSON upstream HTTP error is safely identified',async t=>{const {env,sql}=setup();t.mock.method(globalThis,'fetch',async()=>new Response('private response',{status:403}));const l=await login(env);const body=await l.response.text();assert.match(body,/Diagnostic: token-non-json-403/);assert.ok(!body.includes('private response'));sql.close()});
+
+test('owner-only DeepSeek dispatch validates date and model, blocks duplicate requests',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);const input={date:'2026-11-26',model:'deepseek-flash'};const call=(body=input,site=portal,session=l.session)=>handle(req('/deepseek/dispatch','POST',session,body,site),env);assert.equal((await call(input,'https://evil.example')).status,403);assert.equal((await call(input,portal,'')).status,401);assert.equal((await call({...input,model:'other'})).status,400);assert.equal((await call({...input,date:'2026-02-30'})).status,400);assert.equal((await call({...input,date:'2026-11-25'})).status,422);assert.equal((await call({...input,ref:'other'})).status,400);const response=await call();assert.equal(response.status,202);assert.equal((await response.json()).id,456);assert.deepEqual(fake.dispatches,[{ref:'main',inputs:input}]);assert.equal((await call()).status,429);assert.equal(fake.dispatches.length,1);assert.equal((await handle(req('/deepseek/runs','GET',''),env)).status,401);assert.equal((await handle(req('/deepseek/runs','GET',l.session),env)).status,200);sql.close()});
+test('DeepSeek overlapping runs are blocked',async t=>{const fake=stub(t,{activeRun:true}),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,{date:'2026-11-26',model:'deepseek-v4-pro'}),env)).status,409);assert.equal(fake.dispatches.length,0);sql.close()});
+test('missing Actions permission fails closed',async t=>{const fake=stub(t,{actionsDenied:true}),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/deepseek/runs','GET',l.session),env)).status,403);assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,{date:'2026-11-26',model:'deepseek-flash'}),env)).status,403);assert.equal(fake.dispatches.length,0);sql.close()});
