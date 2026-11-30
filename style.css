@@ -67,7 +67,9 @@ input:focus,select:focus{outline:none;border-color:var(--ink)}
 .meta,.muted,small{color:var(--muted)}
 .summary-date{font-weight:600;margin-bottom:.2rem}
 .summary-text,.paper-story p,.fields dd{max-width:85ch}
-.method{display:block;font-size:.9rem;margin-top:.4rem}
+.summary-label{font-size:1rem;font-weight:600;margin:.85rem 0 .3rem}
+.summary-highlights{margin:.25rem 0 .6rem;padding-left:1.35rem;max-width:85ch}
+.summary-highlights li{margin:.25rem 0}
 .rec-list{margin:.4rem 0 0;padding-left:1.4rem}
 .rec-list li{margin:.35rem 0}
 .rec-list a{font-weight:600}
