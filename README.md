@@ -25,7 +25,10 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
       "novelty_score": 8,
       "usefulness_score": 8,
       "score": 8,
-      "summary": "Scientific summary",
+      "summary": "Concise machine-readable summary",
+      "headline": "Optional original explanatory headline",
+      "narrative": "Coherent scientific brief in connected paragraphs",
+      "evidence_level": "Abstract-only or full-text review",
       "methods": "Optional",
       "findings": "Optional",
       "limitations": "Optional",
@@ -35,6 +38,8 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
 }
 ```
 Every paper in a newly published daily report must include a nonempty original abstract copied from the corresponding verified official arXiv record, preserving text and matching its version where applicable. The portal displays it in a collapsed-by-default, expandable section and includes it in search. Verify abstract coverage before publishing; recover missing metadata from official arXiv rather than inventing an abstract or silently omitting it. Older historical test entries may show a link to the official abstract if their text has not been archived.
+
+New daily reports require an original narrative scientific brief and an evidence-level note for each paper; see PROJECT_SPEC.md section 17 for the editorial standard. The portal renders narrative in preference to the older structured fields. Astrobites is an editorial inspiration only; scientific evidence remains official-arXiv-only.
 
 Other section names: Stellar Evolution & Chemical Abundances; Other noteworthy papers. Do not invent papers or scores from unavailable inputs. Public relevance scores can indirectly reflect preferences; raw feedback must stay private.
 
