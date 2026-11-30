@@ -63,3 +63,6 @@ Run python -m http.server 8000 and open http://localhost:8000. The archive start
 
 ## Mathematical notation
 KaTeX auto-render uses exact release and integrity-pinned assets. Preserve original arXiv title and abstract TeX unchanged. Write mathematical expressions in generated summaries with $...$ or \(...\) for inline math and $$...$$ or \[...\] for display equations; JSON must correctly escape backslashes. Render on each redraw with trust disabled. Unsupported commands fall back to readable raw TeX. Run browser smoke tests with python -m pip install playwright, python -m playwright install chromium, and python test_portal_math.py. See PROJECT_SPEC.md section 19.
+
+## Persistent GitHub sign-in
+The GitHub App OAuth backend and frontend integration are staged; see [auth/README.md](auth/README.md) for one-time deployment. The public `authBase` configuration remains null until verified. Existing token login and feedback log remain compatible.
