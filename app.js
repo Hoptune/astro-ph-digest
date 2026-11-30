@@ -14,9 +14,8 @@ async function sessionApi(path,opts={}){const base=authBase();if(!base)throw Err
 let deepseekBusy=false,deepseekTimer=null,deepseekPendingUntil=0,deepseekActive=false;
 function updateDeepseek(){
   const panel=$('generation-panel');if(!panel)return;
-  panel.hidden=!connected();
   $('generation-toggle').hidden=!connected();
-  if(!connected()){panel.open=false;$('generation-toggle').setAttribute('aria-expanded','false');clearTimeout(deepseekTimer);deepseekTimer=null;deepseekPendingUntil=0;deepseekActive=false;$('deepseek-runs').replaceChildren();$('deepseek-status').textContent='';$('deepseek-result').hidden=true}
+  if(!connected()){if(panel.open)panel.close();$('generation-toggle').setAttribute('aria-expanded','false');clearTimeout(deepseekTimer);deepseekTimer=null;deepseekPendingUntil=0;deepseekActive=false;$('deepseek-runs').replaceChildren();$('deepseek-status').textContent='';$('deepseek-result').hidden=true}
   updateGenerationSubmit();
 }
 function deepseekError(e){if(e.status===401){disconnect();status('Please sign in again.');return} $('deepseek-status').textContent=e.message}
@@ -38,7 +37,7 @@ async function refreshDeepseek(){
       li.append(a,node('span',' · '+label,'muted'));if(run.status==='completed'&&run.conclusion==='success'&&deepseekReports.some(r=>r.run_id===run.id)){const view=node('button','Read digest','tab');view.type='button';view.onclick=()=>viewArchivedRun(run.id);li.append(document.createTextNode(' '),view)}list.append(li);
     }
     if(!runs.length)list.append(node('li','No recent DeepSeek runs.','muted'));
-    if(deepseekActive||Date.now()<deepseekPendingUntil)deepseekTimer=setTimeout(refreshDeepseek,10000);
+    if($('generation-panel').open&&(deepseekActive||Date.now()<deepseekPendingUntil))deepseekTimer=setTimeout(refreshDeepseek,10000);
   }catch(err){if(e===epoch&&connected())deepseekError(err)}
   finally{if(e===epoch)updateDeepseek()}
 }
@@ -109,7 +108,7 @@ async function viewArchivedRun(id){
   await refreshArchive();const entry=deepseekReports.find(r=>r.run_id===id);
   if(!entry){$('deepseek-status').textContent='Report is not in the archive yet. Refresh shortly or open the workflow artifact.';return}
   likedOnly=false;$('liked').setAttribute('aria-pressed','false');$('search').value='';area='';
-  rebuildSelectors(entry.date,'deepseek:'+id);await load();$('summary').scrollIntoView({block:'start'});
+  closeGeneration();rebuildSelectors(entry.date,'deepseek:'+id);await load();$('summary').scrollIntoView({block:'start'});
 }
 function button(text,active,fn){const b=node('button',text);b.setAttribute('aria-pressed',String(active));b.disabled=busy;b.onclick=fn;return b}
 function renderPaperMath(root){
@@ -220,10 +219,32 @@ function render(){
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
 function updateGenerationSubmit(){
   $('generation-submit').disabled=!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil;
-  $('generation-help').textContent='DeepSeek uses API credit and saves a separate provider report. Recent historical listings may have coverage limitations.';
+  $('generation-help').textContent='Uses DeepSeek API credit. Results are saved separately from ChatGPT reports. Only aggregate astro-ph new and cross-listed papers are screened; historical coverage may be limited.';
 }
 $('generation-model').onchange=updateGenerationSubmit;
-$('generation-toggle').onclick=()=>{if(!connected())return;const panel=$('generation-panel');panel.open=!panel.open;$('generation-toggle').setAttribute('aria-expanded',String(panel.open));if(panel.open){if(!$('generation-date').value)$('generation-date').value=$('date').value||'';refreshDeepseek();$('generation-date').focus()}else{clearTimeout(deepseekTimer);deepseekTimer=null}};
+function closeGeneration(){
+  const panel=$('generation-panel');
+  if(panel.open)panel.close();
+}
+$('generation-toggle').onclick=()=>{
+  if(!connected())return;
+  const panel=$('generation-panel');
+  if(panel.open)return;
+  $('generation-date').value=$('date').value||'';
+  panel.showModal();
+  $('generation-toggle').setAttribute('aria-expanded','true');
+  $('generation-date').focus();
+  refreshDeepseek();
+};
+$('generation-close').onclick=closeGeneration;
+$('generation-panel').addEventListener('close',()=>{
+  $('generation-toggle').setAttribute('aria-expanded','false');
+  clearTimeout(deepseekTimer);deepseekTimer=null;
+  if(connected())$('generation-toggle').focus();
+});
+$('generation-panel').addEventListener('click',event=>{
+  if(event.target===$('generation-panel'))closeGeneration();
+});
 $('generation-form').onsubmit=startDeepseek;
 $('deepseek-refresh').onclick=refreshDeepseek;
 $('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';rebuildSelectors();load()};$('provider').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';load()};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.flatMap(reportEntries).map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
