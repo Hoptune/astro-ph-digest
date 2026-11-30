@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS oauth_state (
+  id TEXT PRIMARY KEY, verifier TEXT NOT NULL, expires INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  id TEXT PRIMARY KEY, payload TEXT NOT NULL, expires INTEGER NOT NULL,
+  refresh_lock INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires);
+CREATE INDEX IF NOT EXISTS oauth_state_expires ON oauth_state(expires);
