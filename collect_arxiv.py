@@ -12,7 +12,6 @@ from urllib.parse import urlparse
 from bs4 import BeautifulSoup
 
 CATEGORIES = ("astro-ph", "astro-ph.CO", "astro-ph.GA", "astro-ph.SR", "astro-ph.HE", "astro-ph.EP", "astro-ph.IM")
-NEIGHBORS = ("gr-qc", "hep-ph", "physics.data-an")
 ROOT = Path("ingest")
 NOW = dt.datetime.now(dt.timezone.utc)
 ID = re.compile(r"^(?:\d{4}\.\d{4,5}|[a-z-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?$")
@@ -145,27 +144,19 @@ def official_abstract(pid):
     return {"title":title,"authors":[a for a in authors if a],"abstract":abstract,"subjects":subjects}
 
 def main():
-    groups, dates, optional_errors = {}, {}, {}
-    for i, cat in enumerate(CATEGORIES + NEIGHBORS):
+    groups, dates = {}, {}
+    for i, cat in enumerate(CATEGORIES):
         if i:
             time.sleep(3)
-        try:
-            date, rows, info = fetch(cat)
-            dates[cat] = date
-            groups[cat] = (rows, info)
-        except Exception as exc:
-            if cat in CATEGORIES:
-                raise
-            optional_errors[cat] = str(exc)
+        date, rows, info = fetch(cat)
+        dates[cat] = date
+        groups[cat] = (rows, info)
     day = dates["astro-ph"]
     if any(dates[c] != day for c in CATEGORIES):
         raise ValueError(f"Inconsistent official astrophysics dates: {dates}")
     # Preserve category membership and submission type; don't collapse versions.
     unique = {}
     for cat, (rows, info) in groups.items():
-        if dates[cat] != day:
-            optional_errors[cat] = f"Announcement date {dates[cat]} differs from {day}"
-            continue
         for p in rows:
             k = p["id"]
             if k not in unique:
@@ -203,7 +194,7 @@ def main():
     manifest = {"date":day,"retrieved_at_utc":NOW.isoformat(),"source_policy":"official arXiv only",
                 "paper_count":len(papers),"files":paths,
                 "listings":[info for cat,(_,info) in groups.items() if dates[cat]==day],
-                "neighbor_limitations":optional_errors,"complete_astro_ph":True}
+                "collection_scope":"astro-ph-only","complete_astro_ph":True}
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     (ROOT/"latest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print(json.dumps(manifest,indent=2))
