@@ -1,0 +1,53 @@
+name: Generate DeepSeek alternative digest
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: Verified arXiv announcement date (YYYY-MM-DD)
+        required: true
+        type: string
+      model:
+        description: DeepSeek model
+        required: true
+        default: deepseek-flash
+        type: choice
+        options:
+          - deepseek-flash
+          - deepseek-v4-pro
+permissions:
+  contents: read
+concurrency:
+  group: deepseek-manual
+  cancel-in-progress: false
+jobs:
+  alternative:
+    if: github.actor == 'Hoptune' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/checkout@v4
+        with:
+          ref: arxiv-ingest
+          path: official-input
+          persist-credentials: false
+      - name: Generate separate alternative draft
+        env:
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          ANNOUNCEMENT_DATE: ${{ inputs.date }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          test -s PROJECT_SPEC.md
+          python -m unittest -v test_deepseek_digest.py
+          python deepseek_digest.py --date "$ANNOUNCEMENT_DATE" --model "$MODEL" --ingest-root official-input --out alternative/digest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-alternative-digest
+          path: alternative/digest.json
+          if-no-files-found: error
+          retention-days: 14
