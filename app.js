@@ -67,7 +67,7 @@ const ARCHIVE='https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepsee
 const PROVIDERS={'deepseek-flash':'DeepSeek Flash','deepseek-v4-pro':'DeepSeek V4 Pro'};
 let gptDates=[],deepseekReports=[],loadEpoch=0,archiveUnavailable=false;
 function validReportDate(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)}
-function reportEntries(d){const entries=[];if(gptDates.includes(d))entries.push({date:d,key:'gpt',label:'ChatGPT'});const seen=new Set();for(const r of deepseekReports.filter(r=>r.date===d).sort((a,b)=>b.run_id-a.run_id)){const latest=!seen.has(r.model);seen.add(r.model);entries.push({...r,key:'deepseek:'+r.run_id,label:PROVIDERS[r.model]+(latest?'':' · Run '+r.run_id)+(r.scope==='legacy-extended'?' · Legacy coverage':'')})}return entries}
+function reportEntries(d){const entries=[];if(gptDates.includes(d))entries.push({date:d,key:'gpt',label:'ChatGPT'});const seen=new Set();for(const r of deepseekReports.filter(r=>r.date===d).sort((a,b)=>b.run_id-a.run_id)){if(seen.has(r.model))continue;seen.add(r.model);entries.push({...r,key:'deepseek:'+r.run_id,label:PROVIDERS[r.model]+(r.scope==='legacy-extended'?' · Legacy coverage':'')})}return entries}
 function selectedEntry(){return reportEntries($('date').value).find(r=>r.key===$('provider').value)}
 function rebuildSelectors(preferredDate=$('date').value,preferredProvider=$('provider').value){
   dates=[...new Set([...gptDates,...deepseekReports.map(r=>r.date)])].sort().reverse();
@@ -82,10 +82,14 @@ async function refreshArchive(){
   try{
     const data=await json(ARCHIVE+'index.json');
     if(data.version!==1||!Array.isArray(data.reports))throw Error('Invalid DeepSeek archive index');
-    const seen=new Set();deepseekReports=data.reports.filter(r=>r&&validReportDate(r.date)&&Object.hasOwn(PROVIDERS,r.model)&&Number.isSafeInteger(r.run_id)&&r.run_id>0&&['standard','legacy-extended'].includes(r.scope)&&!seen.has(r.run_id)&&seen.add(r.run_id));
+    const seen=new Set();deepseekReports=data.reports.slice().sort((a,b)=>(b?.run_id||0)-(a?.run_id||0)).filter(r=>r&&validReportDate(r.date)&&Object.hasOwn(PROVIDERS,r.model)&&Number.isSafeInteger(r.run_id)&&r.run_id>0&&['standard','legacy-extended'].includes(r.scope)&&!seen.has(r.date+'|'+r.model)&&seen.add(r.date+'|'+r.model));
     archiveUnavailable=false;
   }catch{archiveUnavailable=true}
+  const before=$('date').value+'|'+$('provider').value;
   rebuildSelectors();
+  const valid=new Set(dates.flatMap(reportEntries).map(r=>r.date+'|'+r.key));
+  for(const k of cache.keys())if(!valid.has(k))cache.delete(k);
+  if(current&&before!==$('date').value+'|'+$('provider').value)await load();
   $('archive-status').textContent=archiveUnavailable?'DeepSeek archive temporarily unavailable; GPT reports remain available.':'';
 }
 async function getReport(entry){
@@ -219,7 +223,7 @@ function render(){
 document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
 function updateGenerationSubmit(){
   $('generation-submit').disabled=!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil;
-  $('generation-help').textContent='Uses DeepSeek API credit. Results are saved separately from ChatGPT reports. Only aggregate astro-ph new and cross-listed papers are screened; historical coverage may be limited.';
+  $('generation-help').textContent='Uses DeepSeek API credit. A successful run replaces the previous report for the same date and model. Only aggregate astro-ph new and cross-listed papers are screened; historical coverage may be limited.';
 }
 $('generation-model').onchange=updateGenerationSubmit;
 function closeGeneration(){
