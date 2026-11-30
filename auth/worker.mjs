@@ -136,14 +136,14 @@ async function verifyDate(date){
 async function dispatchDeepseek(env,req,token){
   const raw=await req.text();if(raw.length>512)throw new HttpError(413,"Request too large");
   let data;try{data=JSON.parse(raw)}catch{}
-  if(!data||!validDate(data.date)||!MODELS.has(data.model)||Object.keys(data).some(k=>k!=="date"&&k!=="model"&&k!=="scope")||(data.scope!==undefined&&!["new","standard","extended"].includes(data.scope)))throw new HttpError(400,"Choose a valid announcement date, supported DeepSeek model and screening scope.");
+  if(!data||!validDate(data.date)||!MODELS.has(data.model)||Object.keys(data).some(k=>k!=="date"&&k!=="model"))throw new HttpError(400,"Choose a valid announcement date and supported DeepSeek model.");
   await verifyDate(data.date);
   // Persistent global cooldown prevents simultaneous dispatches from different tabs/sessions.
   const t=now(),guard=await env.DB.prepare("INSERT INTO deepseek_dispatch_guard (id,until_ts) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET until_ts=excluded.until_ts WHERE deepseek_dispatch_guard.until_ts<=? RETURNING id").bind(t+60,t).first();
   if(!guard)throw new HttpError(429,"A request was just submitted. Check recent runs before retrying.");
   const runs=await recentDeepseek(env,token);
   if(runs.some(r=>r.status!=="completed"))throw new HttpError(409,"A DeepSeek run is already active. Wait for it to complete.");
-  const result=await actionsRequest(token,actionsPath+"/dispatches",{ref:"main",inputs:{date:data.date,model:data.model,scope:data.scope??"standard"}});
+  const result=await actionsRequest(token,actionsPath+"/dispatches",{ref:"main",inputs:{date:data.date,model:data.model}});
   const id=Number.isSafeInteger(result?.workflow_run_id)&&result.workflow_run_id>0?result.workflow_run_id:null;
   return {accepted:true,id,url:id?"https://github.com/"+DIGEST_REPO+"/actions/runs/"+id:"https://github.com/"+DIGEST_REPO+"/actions/workflows/"+DEEPSEEK_WORKFLOW};
 }
