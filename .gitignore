@@ -14,3 +14,5 @@ auth/.wrangler/
 .env
 .env.*
 *.pem
+
+auth/dist/
