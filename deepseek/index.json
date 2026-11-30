@@ -11,6 +11,13 @@
     {
       "date": "2026-11-25",
       "model": "deepseek-v4-pro",
+      "run_id": 46372303315,
+      "scope": "standard",
+      "paper_count": 43
+    },
+    {
+      "date": "2026-11-25",
+      "model": "deepseek-v4-pro",
       "run_id": 46362443214,
       "scope": "standard",
       "paper_count": 35
