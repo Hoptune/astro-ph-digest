@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 import time
 from bs4 import BeautifulSoup
-from collect_arxiv import CATEGORIES, NEIGHBORS, ID, clean, request, official_abstract
+from collect_arxiv import CATEGORIES, ID, clean, request, official_abstract
 
 LIMITATION = ("Historical recovery from arXiv's dated recent listings; "
               "original replacement and cross-list announcement coverage is not guaranteed. "
@@ -58,21 +58,16 @@ def parse_recent(category, url, raw, http_date, date):
 def collect(root,date):
     if dt.date.fromisoformat(date).isoformat()!=date or date>dt.date.today().isoformat():
         raise ValueError("Invalid announcement date")
-    groups,infos,optional_errors={},[],{}
-    for i,cat in enumerate(CATEGORIES+NEIGHBORS):
+    groups,infos={},[]
+    for i,cat in enumerate(CATEGORIES):
         if i:
             time.sleep(3)
         url=f"https://arxiv.org/list/{cat}/recent?skip=0&show=2000"
-        try:
-            raw,http_date=request(url)
-            rows,info=parse_recent(cat,url,raw,http_date,date)
-            groups[cat]=rows
-            infos.append(info)
-            print(f"{cat}: verified {len(rows)} dated recent entries",flush=True)
-        except Exception as exc:
-            if cat in CATEGORIES:
-                raise
-            optional_errors[cat]=str(exc)
+        raw,http_date=request(url)
+        rows,info=parse_recent(cat,url,raw,http_date,date)
+        groups[cat]=rows
+        infos.append(info)
+        print(f"{cat}: verified {len(rows)} dated recent entries",flush=True)
     aggregate={p["id"] for p in groups["astro-ph"]}
     subgroup={p["id"] for cat in CATEGORIES[1:] for p in groups[cat]}
     if not aggregate or aggregate-subgroup:
@@ -80,6 +75,8 @@ def collect(root,date):
     unique={}
     for cat,rows in groups.items():
         for p in rows:
+            if p["id"] not in aggregate:
+                continue
             row=unique.setdefault(p["id"],{**p,"listings":[]})
             row["listings"].append({"category":cat,"kind":"recent-list"})
     for i,(pid,p) in enumerate(unique.items(),1):
@@ -101,7 +98,7 @@ def collect(root,date):
         paths.append(relative)
     manifest={"date":date,"retrieved_at_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
         "source_policy":"official arXiv only","paper_count":len(papers),"files":paths,
-        "listings":infos,"neighbor_limitations":optional_errors,"complete_astro_ph":False,
+        "listings":infos,"collection_scope":"astro-ph-aggregate-only","complete_astro_ph":False,
         "complete_recent_astro_ph":True,"coverage_mode":"historical-recent","coverage_limitation":LIMITATION}
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     print(f"Historical recent-list recovery complete: {len(papers)} records",flush=True)
