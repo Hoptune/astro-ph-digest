@@ -17,6 +17,7 @@ on:
           - deepseek-v4-pro
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: deepseek-manual
   cancel-in-progress: false
@@ -44,6 +45,35 @@ jobs:
           python -m pip install 'beautifulsoup4>=4.12,<5'
           python -m unittest -v test_recover_arxiv_date.py
           python recover_arxiv_date.py --date "$ANNOUNCEMENT_DATE" --root official-input
+      - name: Restore compatible checkpoint from latest failed request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANNOUNCEMENT_DATE: ${{ inputs.date }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          mkdir -p checkpoint
+          # Only the most recent matching owner-dispatched main-branch run is eligible.
+          # A successful prior run means a new generation, not a cached result.
+          if gh api 'repos/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml/runs?per_page=100' > previous-runs.json; then
+            PREVIOUS=$(python - <<'PY'
+          import json, os
+          title="DeepSeek · "+os.environ["ANNOUNCEMENT_DATE"]+" · "+os.environ["MODEL"]
+          runs=json.load(open("previous-runs.json"))["workflow_runs"]
+          eligible=[r for r in runs if r["id"]!=int(os.environ["GITHUB_RUN_ID"]) and r["display_title"]==title and r["event"]=="workflow_dispatch" and r["head_branch"]=="main" and r["status"]=="completed" and r["actor"]["id"]==37148006 and r["head_repository"]["full_name"]=="Hoptune/astro-ph-digest"]
+          if eligible:
+              latest=max(eligible,key=lambda r:r["run_number"])
+              if latest["conclusion"]=="failure":
+                  print(latest["id"])
+          PY
+            )
+            if [[ "$PREVIOUS" =~ ^[0-9]+$ ]]; then
+              if ! gh run download "$PREVIOUS" --repo Hoptune/astro-ph-digest --name deepseek-checkpoint --dir checkpoint; then
+                echo "No saved checkpoint in previous failed run; starting fresh."
+              fi
+            fi
+          else
+            echo "Previous run inventory unavailable; starting fresh."
+          fi
       - name: Generate separate alternative draft
         env:
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -52,7 +82,16 @@ jobs:
         run: |
           test -s PROJECT_SPEC.md
           python -m unittest -v test_deepseek_digest.py
-          python deepseek_digest.py --date "$ANNOUNCEMENT_DATE" --model "$MODEL" --ingest-root official-input --out alternative/digest.json
+          python deepseek_digest.py --date "$ANNOUNCEMENT_DATE" --model "$MODEL" --ingest-root official-input --out alternative/digest.json --checkpoint checkpoint/stages.json
+      - name: Preserve completed stages if generation fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deepseek-checkpoint
+          path: checkpoint/stages.json
+          if-no-files-found: ignore
+          retention-days: 14
+          overwrite: true
       - uses: actions/upload-artifact@v4
         with:
           name: deepseek-alternative-digest
