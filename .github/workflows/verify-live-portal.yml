@@ -1,0 +1,61 @@
+name: Verify deployed portal
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/verify-live-portal.yml
+  workflow_run:
+    workflows: ["pages build and deployment"]
+    types: [completed]
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install 'playwright>=1.51,<2'
+          python -m playwright install --with-deps chromium
+      - name: Verify the public URL, not a local checkout
+        run: |
+          python - <<'PY'
+          import time
+          from playwright.sync_api import sync_playwright, expect
+          url = 'https://zwshao.com/astro-ph-digest/'
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              last_error=None
+              for attempt in range(3):
+                  page=browser.new_page()
+                  page.on('console',lambda m: print('Console:',m.type,m.text) if m.type=='error' else None)
+                  page.on('requestfailed',lambda r: print('Failed request:',r.url,r.failure))
+                  try:
+                      response=page.goto(url+'?verify=20261130-math2-'+str(attempt),wait_until='load',timeout=45000)
+                      print('Final URL:',page.url,'HTTP:',response.status, 'Cache:',response.headers.get('cache-control'))
+                      expect(page.locator('#build-version')).to_have_text('Build 20261130-math2',timeout=15000)
+                      expect(page.locator('#date option[value="2026-11-26"]')).to_have_count(1,timeout=20000)
+                      page.locator('#date').select_option('2026-11-26')
+                      page.locator('#search').fill('Small-scale priors for large-scale cosmology')
+                      card=page.locator('#papers article')
+                      expect(card).to_have_count(1,timeout=20000)
+                      expect(card.locator('h3 .katex')).to_have_count(1)
+                      card.locator('details.paper-abstract summary').click()
+                      expect(card.locator('.abstract-text .katex').first).to_be_visible()
+                      print('Live title and expanded abstract math verified:',page.locator('.katex').count())
+                      break
+                  except Exception as exc:
+                      last_error=exc
+                      print('Attempt',attempt+1,'failed:',exc)
+                      if attempt==2:
+                          raise last_error
+                      time.sleep(15)
+                  finally:
+                      page.close()
+              browser.close()
+          PY
