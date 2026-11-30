@@ -54,7 +54,7 @@ def main():
             expect(page.locator("#summary")).to_contain_text("DeepSeek Flash")
             page.locator("#date").select_option("2026-11-26")
             expect(page.locator("#provider")).to_have_value("gpt")
-            expect(page.locator("#summary .summary-text")).to_contain_text("254 unique records")
+            expect(page.locator("#summary .summary-text")).to_contain_text("107 of 254 collected records screened")
             expect(page.locator("#date option[value='2026-11-26']")).to_have_count(1,timeout=30000)
             expect(page.locator("#date option[value^=preview]")).to_have_count(0)
             expect(page.locator("#date")).not_to_contain_text("Historical test")
@@ -66,7 +66,7 @@ def main():
             expect(card.locator(".paper-story .katex").first).to_be_visible()
             expect(page.locator("#summary .highlight-link")).to_have_count(5)
             expect(page.locator("#summary .summary-highlights li")).to_have_count(5)
-            expect(page.locator("#summary .summary-text")).to_contain_text("254 unique records")
+            expect(page.locator("#summary .summary-text")).to_contain_text("107 of 254 collected records screened")
             expect(page.locator("#summary .method")).to_have_count(0)
             expect(page.locator("#summary")).not_to_contain_text("Provisional editorial")
             details=card.locator("details.paper-abstract")
@@ -88,7 +88,7 @@ def main():
             }""")
             assert result == {"count":5,"display":2,"errors":0},result
             page.locator("#search").fill("")
-            expect(page.locator("#papers article")).to_have_count(63)
+            expect(page.locator("#papers article")).to_have_count(52)
             # All areas must use one globally sorted list, not category blocks.
             import json
             report=json.loads((Path(__file__).resolve().parent/"reports/2026-11-26.json").read_text())
