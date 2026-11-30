@@ -5,7 +5,7 @@ import json
 import math
 from pathlib import Path
 import re
-from deepseek_digest import MODELS, SECTIONS, ID, canonical, validate_highlights, concise_highlights, validate_narratives
+from deepseek_digest import MODELS, SECTIONS, ID, canonical, validate_highlights, concise_highlights, validate_narratives, featured_count, FEATURED_FRACTION
 
 def require(ok, message):
     if not ok:
@@ -45,9 +45,14 @@ def archive_report(root, report, date, model, run_id, legacy=False):
     if coverage.get("editorial_version") is not None:
         require(coverage["editorial_version"]=="1.0" and isinstance(coverage.get("editorial_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",coverage["editorial_sha256"]),"Invalid shared editorial version")
         require(papers==sorted(papers,key=lambda p:(-p["score"],canonical(p["id"]))),"Report not globally ranked")
-        require(report["top_recommendations"]==[p["id"] for p in papers[:3]],"Invalid featured paper inventory")
+        if "featured_fraction" in coverage or "featured_count" in coverage:
+            n_featured=featured_count(len(papers))
+            require(coverage.get("featured_fraction")==FEATURED_FRACTION and type(coverage.get("featured_count")) is int and coverage["featured_count"]==n_featured,"Invalid featured fraction/count")
+        else:
+            n_featured=min(3,len(papers))  # historical fixed-three reports
+        require(report["top_recommendations"]==[p["id"] for p in papers[:n_featured]],"Invalid featured paper inventory")
         for i,p in enumerate(papers):
-            require(p.get("editorial_tier")==("featured" if i<3 else "high" if p["score"]>=7.5 else "standard"),"Invalid editorial tier")
+            require(p.get("editorial_tier")==("featured" if i<n_featured else "high" if p["score"]>=7.5 else "standard"),"Invalid editorial tier")
         validate_narratives(papers,{"narratives":[{"id":p["id"],"narrative":p["narrative"],"depth_note":p.get("depth_note","")} for p in papers]})
         concise_highlights(report,papers)
     require(isinstance(report.get("summary"),str) and report["summary"].strip(),"Missing summary")

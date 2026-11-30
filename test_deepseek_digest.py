@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK, WRITE_TASK, validated_response, EditorialValidation
+from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK, WRITE_TASK, validated_response, EditorialValidation, featured_count
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -40,6 +40,18 @@ class AlternativeTest(unittest.TestCase):
         self.assertEqual(r["coverage"]["editorial_sha256"],contract_hash())
         self.assertEqual(stages,["STAGE 1 SCREEN","STAGE 2 GLOBAL CALIBRATION","STAGE 3 WRITE","STAGE 4 HIGHLIGHTS"])
         self.assertEqual(r["papers"][0]["editorial_tier"],"featured")
+        self.assertEqual(r["coverage"]["featured_fraction"],0.05)
+        self.assertEqual(r["coverage"]["featured_count"],1)
+        self.assertEqual(r["top_recommendations"],[self.p["id"]])
+    def test_fractional_featured_tiers(self):
+        for n, expected in ((0,0),(1,1),(20,1),(21,2),(40,2),(41,3),(52,3),(100,5),(113,6)):
+            self.assertEqual(featured_count(n),expected)
+            rows=[{**self.p,"id":f"2611.{i+10000}","source":f"https://arxiv.org/abs/2611.{i+10000}"} for i in range(n)]
+            decisions=[{"id":p["id"],"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":8,"novelty_score":8,"usefulness_score":8} for p in reversed(rows)]
+            ranked=global_rank(rows,{"decisions":decisions})
+            self.assertEqual(sum(p["editorial_tier"]=="featured" for p in ranked),expected)
+            self.assertTrue(all(p["editorial_tier"]=="featured" for p in ranked[:expected]))
+            self.assertTrue(all(p["editorial_tier"]=="standard" for p in ranked[expected:]))
     def test_bad_count(self):
         self.m["paper_count"]=2
         (self.base/"manifest.json").write_text(json.dumps(self.m))

@@ -87,3 +87,6 @@ Successful owner-requested DeepSeek runs are validated and automatically archive
 
 ### Original arXiv comments
 New reports copy `arxiv_comments` from verified official records. The paper card shows the original comments instead of repetitive review-depth boilerplate, or omits the line if no verified comment is available. Evidence provenance remains in `evidence_level`. Legacy archives without comments remain readable; no invented or model-generated comments are allowed. See PROJECT_SPEC.md §60.
+
+### Featured paper depth
+The top 5% of selected papers after global ranking (rounded up, zero for an empty selection) receive the featured narrative tier. GPT attempts official full-text review for every featured paper, using arXiv HTML or PDF. DeepSeek remains abstract-only. Store the actual evidence depth separately from the original arXiv comments. See PROJECT_SPEC.md §61.

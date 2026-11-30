@@ -289,6 +289,11 @@ def select_scope(rows, historical=False):
 
 SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
 RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
+FEATURED_FRACTION = 0.05
+
+def featured_count(n):
+    return (n + 19) // 20
+
 NARRATIVE_TARGETS = {"featured":(250,450,350),"high":(100,180,140),"standard":(50,100,75)}
 def writing_input(p):
     lo,hi,target=NARRATIVE_TARGETS[p["editorial_tier"]]
@@ -411,8 +416,9 @@ def global_rank(rows,answer):
         s=score_values(d)
         papers.append({k:p[k] for k in ("id","title","authors","abstract","source","kind")}|{"arxiv_comments":p.get("arxiv_comments")}|s|{"section":d["section"],"topics":d["topics"],"score":round(.6*s["topic_score"]+.1*s["novelty_score"]+.1*s["usefulness_score"]+1,2)})
     papers.sort(key=lambda p:(-p["score"],canonical(p["id"])))
+    n_featured=featured_count(len(papers))
     for i,p in enumerate(papers):
-        p["editorial_tier"]="featured" if i<3 else "high" if p["score"]>=7.5 else "standard"
+        p["editorial_tier"]="featured" if i<n_featured else "high" if p["score"]>=7.5 else "standard"
     return papers
 
 def math_delimited(text):
@@ -498,7 +504,7 @@ def generate(root,date,model,ask,checkpoint_path=None):
     print("Editorial diagnostics: "+json.dumps(diagnostics,sort_keys=True),flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"deepseek_stage_settings":{stage:stage_api_settings(task) for stage,task in (("screening",SCREEN_TASK),("ranking",RANK_TASK),("writing",WRITE_TASK),("highlights",HIGHLIGHT_TASK))},"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"featured_fraction":FEATURED_FRACTION,"featured_count":featured_count(len(selected)),"deepseek_stage_settings":{stage:stage_api_settings(task) for stage,task in (("screening",SCREEN_TASK),("ranking",RANK_TASK),("writing",WRITE_TASK),("highlights",HIGHLIGHT_TASK))},"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:featured_count(len(selected))]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()

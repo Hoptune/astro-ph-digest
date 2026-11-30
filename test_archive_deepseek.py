@@ -30,3 +30,17 @@ class ArchiveReplacementTest(unittest.TestCase):
             add(15)
             self.assertEqual(ids(),{13,14,15})
             self.assertTrue((root/"deepseek/2026-11-25/deepseek-flash/12.json").exists())
+
+    def test_fractional_featured_archive(self):
+        from deepseek_digest import contract_hash
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            index=root/"deepseek"/"index.json"
+            index.parent.mkdir()
+            index.write_text(json.dumps({"version":1,"reports":[]}))
+            papers=[{"id":f"2611.{10000+i}","title":"Original title","abstract":"Original abstract","authors":["A. Author"],"source":f"https://arxiv.org/abs/2611.{10000+i}","section":"Cosmology & Galaxies","score":8,"narrative":"Scientific evidence and cosmological interpretation.","evidence_level":"Abstract only","editorial_tier":"featured" if i<2 else "high"} for i in range(21)]
+            report={"date":"2026-11-25","model":"deepseek-flash","provider":"deepseek","alternative":True,"source":"https://arxiv.org/list/astro-ph/new","coverage":{"scope":"standard","screened_records":21,"collected_records":21,"excluded_by_scope":0,"mode":"archived-announcement","editorial_version":"1.0","editorial_sha256":contract_hash(),"featured_fraction":0.05,"featured_count":2},"summary":"21 selected papers.","highlights":[{"text":"Scientific advances in cosmological inference","paper_ids":[papers[0]["id"]]}],"ranking_method":"Test","top_recommendations":[p["id"] for p in papers[:2]],"papers":papers}
+            archive_report(root,report,report["date"],report["model"],20)
+            report["coverage"]["featured_count"]=3
+            with self.assertRaisesRegex(ValueError,"Invalid featured fraction/count"):
+                archive_report(root,report,report["date"],report["model"],21)
