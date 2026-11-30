@@ -1,0 +1,40 @@
+name: Check live official arXiv
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/check-live-arxiv.yml'
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch announcement directly from arxiv.org
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import datetime, html, re, urllib.request
+          url = 'https://arxiv.org/list/astro-ph/new?skip=0&show=2000'
+          req = urllib.request.Request(url, headers={'User-Agent': 'astro-ph-digest/0.1 (academic literature digest)', 'Cache-Control': 'no-cache'})
+          with urllib.request.urlopen(req, timeout=45) as r:
+              if r.geturl().split('/')[2] != 'arxiv.org':
+                  raise RuntimeError('Unexpected non-official redirect')
+              page = r.read().decode('utf-8')
+              print('HTTP status:', r.status)
+              print('HTTP Date:', r.headers.get('Date'))
+          title = re.search(r'Showing new listings for\s+([^<]+)', page)
+          if title is None:
+              raise RuntimeError('Could not establish official announcement date')
+          label = html.unescape(title.group(1)).strip()
+          print('Official announcement:', label)
+          date = datetime.datetime.strptime(label, '%A, %d %B %Y').date()
+          age = (datetime.datetime.now(datetime.timezone.utc).date() - date).days
+          print('Announcement age (days):', age)
+          ids = sorted(set(re.findall(r'/abs/(\d{4}\.\d{4,5})(?:v\d+)?', page)))
+          print('Unique paper identifiers:', len(ids))
+          if age > 7 or age < -1 or not ids:
+              raise RuntimeError('Listing is stale, future-dated, or empty; do not publish')
+          print('Official source freshness check passed.')
+          PY
