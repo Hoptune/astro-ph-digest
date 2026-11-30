@@ -8,7 +8,7 @@ async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)th
 function disconnect(){epoch++;sessionConnected=false;votes.clear();follows.clear();likedOnly=false;$('liked').setAttribute('aria-pressed','false');render()}
 function authBase(){if(!cfg?.authBase)return '';try{const u=new URL(cfg.authBase);return u.origin==='https://auth.zwshao.com'&&u.pathname==='/'?u.origin:''}catch{return ''}}
 function connected(){return sessionConnected}
-function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;updateDeepseek()}
+function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;$('liked').hidden=!connected();updateDeepseek()}
 async function sessionApi(path,opts={}){const base=authBase();if(!base)throw Error('GitHub sign-in is not configured');const r=await fetch(base+path,{...opts,credentials:'include',cache:'no-store',headers:{...(opts.body?{'Content-Type':'application/json'}:{})}});if(!r.ok){let message='Authentication service HTTP '+r.status;try{const data=await r.json();if(typeof data.error==='string')message=data.error}catch{}const e=Error(message);e.status=r.status;throw e}return r.json()}
 
 let deepseekBusy=false,deepseekTimer=null,deepseekPendingUntil=0,deepseekActive=false;
@@ -65,7 +65,7 @@ function vote(p,v){const id=pid(p.id),next=votes.get(id)===v?0:v;save({type:'ast
 function follow(a){const id=key(a),next=!follows.get(id);save({type:'astro-follow-v1',author:a,follow:next},()=>follows.set(id,next))}
 const ARCHIVE='https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/';
 const PROVIDERS={'deepseek-flash':'DeepSeek Flash','deepseek-v4-pro':'DeepSeek V4 Pro'};
-let gptDates=[],deepseekReports=[],loadEpoch=0,archiveUnavailable=false;
+let gptDates=[],deepseekReports=[],loadEpoch=0,archiveUnavailable=false,archiveReady=false,reportLoading=false,reportLoadFailed=false;
 function validReportDate(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)}
 function reportEntries(d){const entries=[];if(gptDates.includes(d))entries.push({date:d,key:'gpt',label:'ChatGPT'});const seen=new Set();for(const r of deepseekReports.filter(r=>r.date===d).sort((a,b)=>b.run_id-a.run_id)){if(seen.has(r.model))continue;seen.add(r.model);entries.push({...r,key:'deepseek:'+r.run_id,label:PROVIDERS[r.model]+(r.scope==='legacy-extended'?' · Legacy coverage':'')})}return entries}
 function selectedEntry(){return reportEntries($('date').value).find(r=>r.key===$('provider').value)}
@@ -77,6 +77,7 @@ function rebuildSelectors(preferredDate=$('date').value,preferredProvider=$('pro
   p.replaceChildren();for(const entry of reportEntries(d.value)){const o=node('option',entry.label);o.value=entry.key;p.append(o)}
   if([...p.options].some(o=>o.value===preferredProvider))p.value=preferredProvider;
   d.disabled=!dates.length;p.disabled=!p.options.length;
+  $('report-controls').hidden=!dates.length;
 }
 async function refreshArchive(){
   try{
@@ -89,7 +90,9 @@ async function refreshArchive(){
   rebuildSelectors();
   const valid=new Set(dates.flatMap(reportEntries).map(r=>r.date+'|'+r.key));
   for(const k of cache.keys())if(!valid.has(k))cache.delete(k);
-  if(current&&before!==$('date').value+'|'+$('provider').value)await load();
+  archiveReady=true;
+  if(before!==$('date').value+'|'+$('provider').value||(!current&&selectedEntry()&&!reportLoading))await load();
+  else if(!dates.length)render();
   $('archive-status').textContent=archiveUnavailable?'DeepSeek archive temporarily unavailable; GPT reports remain available.':'';
 }
 async function getReport(entry){
@@ -104,9 +107,9 @@ async function getReport(entry){
   return cache.get(id);
 }
 async function load(){
-  const e=++loadEpoch,entry=selectedEntry();current=null;render();
+  const e=++loadEpoch,entry=selectedEntry();current=null;reportLoading=!!entry;reportLoadFailed=false;render();
   if(!entry)return;
-  try{const r=await getReport(entry);if(e===loadEpoch){current=r;render()}}catch(err){if(e===loadEpoch){status('Could not load selected report: '+err.message);render()}}
+  try{const r=await getReport(entry);if(e===loadEpoch){current=r;reportLoading=false;render()}}catch(err){if(e===loadEpoch){reportLoading=false;reportLoadFailed=true;status('Could not load selected report: '+err.message);render()}}
 }
 async function viewArchivedRun(id){
   await refreshArchive();const entry=deepseekReports.find(r=>r.run_id===id);
@@ -206,7 +209,7 @@ function renderCard(p){
 function render(){
   updateAccount();
   const s=$('summary'),out=$('papers');s.replaceChildren();out.replaceChildren();
-  if(!current&&!likedOnly){$('section-tabs').replaceChildren();s.append(node('p','No daily reports published yet.','empty'));return}
+  if(!current&&!likedOnly){$('section-tabs').replaceChildren();const empty=node('div',null,'archive-empty');empty.setAttribute('role','status');if(!archiveReady||reportLoading){empty.append(node('p','Loading digests…','meta'))}else if(reportLoadFailed){empty.append(node('p','Unable to load the selected digest.','meta'))}else if(archiveUnavailable){empty.append(node('p','Digest archive temporarily unavailable.','meta'))}else{empty.append(node('h2','No digests available yet.'),node('p','New research digests will appear here once published.','meta'))}s.append(empty);return}
   let items=likedOnly?[...cache.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||Number(a.provider!=='deepseek')-Number(b.provider!=='deepseek')||(a.run_id||0)-(b.run_id||0)).flatMap(r=>(r.papers||[]).map(p=>({...p,_date:r.date,_provider:r.provider==='deepseek'?(PROVIDERS[r.model]||'DeepSeek'):'ChatGPT'}))).filter(p=>votes.get(pid(p.id))===1):current.papers||[];
   items=[...new Map(items.map(p=>[pid(p.id),p])).values()];
   renderSummary(s,items);renderPaperMath(s);
@@ -220,7 +223,7 @@ function render(){
   }
   if(!items.length)out.append(node('p',q||area?'No papers match these filters.':'No papers to show.','empty'));
 }
-document.addEventListener('keydown',e=>{if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
+document.addEventListener('keydown',e=>{if(!$('report-controls').hidden&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
 function updateGenerationSubmit(){
   $('generation-submit').disabled=!connected()||deepseekBusy||deepseekActive||Date.now()<deepseekPendingUntil;
   $('generation-help').textContent='Uses DeepSeek API credit. A successful run replaces the previous report for the same date and model. Only aggregate astro-ph new and cross-listed papers are screened; historical coverage may be limited.';
@@ -252,4 +255,4 @@ $('generation-panel').addEventListener('click',event=>{
 $('generation-form').onsubmit=startDeepseek;
 $('deepseek-refresh').onclick=refreshDeepseek;
 $('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';rebuildSelectors();load()};$('provider').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';load()};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.flatMap(reportEntries).map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
-(async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}gptDates=(await json('reports/index.json')).dates.filter(validReportDate).sort().reverse();rebuildSelectors(gptDates[0],'gpt');await refreshArchive();await load();await restoreSession()}catch(e){accountChecking=false;updateAccount();status('Could not load portal: '+e.message)}})();
+(async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}gptDates=(await json('reports/index.json')).dates.filter(validReportDate).sort().reverse();rebuildSelectors(gptDates[0],'gpt');await refreshArchive();if(!current&&!reportLoading&&!reportLoadFailed&&selectedEntry())await load();await restoreSession()}catch(e){accountChecking=false;archiveReady=true;archiveUnavailable=true;render();status('Could not load portal: '+e.message)}})();
