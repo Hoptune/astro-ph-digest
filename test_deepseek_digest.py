@@ -134,8 +134,7 @@ class AlternativeTest(unittest.TestCase):
         paper={**self.p,"editorial_tier":"featured"}
         text="A scientific sentence about cosmology. "*12
         self.assertEqual(len(validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text}]})),1)
-        with self.assertRaises(ValueError):
-            validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text+" S_8","depth_note":"The abstract supplies limited methodological details."}]})
+        self.assertEqual(len(validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text+" S_8","depth_note":"The abstract supplies limited methodological details."}]})),1)
         self.assertEqual(len(validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text,"depth_note":"The abstract supplies limited methodological details."}]})),1)
         with self.assertRaises(ValueError):
             concise_highlights({"highlights":[{"text":"Long highlight "*20,"paper_ids":[paper["id"]]}]},[paper])
@@ -150,30 +149,30 @@ class AlternativeTest(unittest.TestCase):
 
     def test_narrative_repair_uses_specific_feedback_and_original_id(self):
         p={**self.p,"editorial_tier":"high"}
-        story="A scientific sentence about cosmology. "*11
         calls=[]
         def ask(task,data):
             calls.append(task)
             if len(calls)==1:
-                return {"narratives":[{"id":p["id"],"narrative":story+" S_8"}]}
-            self.assertIn("math-delimiters",task)
+                return {"narratives":[{"id":p["id"],"narrative":"TBD"}]}
+            self.assertIn("missing-narrative",task)
             self.assertIn(p["id"],task)
-            self.assertIn("$S_8$",task)
-            return {"narratives":[{"id":p["id"],"narrative":story+" $S_8$"}]}
+            return {"narratives":[{"id":p["id"],"narrative":"The method constrains S_8."}]}
         result=validated_response(ask,WRITE_TASK,[p],lambda value:validate_narratives([p],value),"write-7")
         self.assertEqual(len(calls),2)
-        self.assertTrue(result[0]["narrative"].endswith("$S_8$"))
+        self.assertEqual(result[0]["narrative"],"The method constrains S_8.")
 
     def test_narrative_editorial_targets_are_advisory(self):
         for tier in ("featured","high","standard"):
             p={**self.p,"editorial_tier":tier}
-            for n in (25,120,520):
+            for n in (5,25,120,520):
                 story="word "*n
-                result=validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":story}]})
+                result=validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":story,"depth_note":None}]})
                 self.assertEqual(result[0]["narrative"],story.strip())
-            with self.assertRaises(EditorialValidation) as err:
-                validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":"Too short."}]})
-            self.assertEqual(err.exception.code,"narrative-length")
+                self.assertEqual(result[0]["depth_note"],"")
+            for story in ("",None,"TBD","N/A","placeholder"):
+                with self.assertRaises(EditorialValidation) as err:
+                    validate_narratives([p],{"narratives":[{"id":p["id"],"narrative":story}]})
+                self.assertEqual(err.exception.code,"missing-narrative")
 
     def test_narrative_failure_reports_safe_code(self):
         p={**self.p,"editorial_tier":"high"}
@@ -236,7 +235,7 @@ class AlternativeTest(unittest.TestCase):
         calls=[]
         def ask(task,data):
             calls.append([p["id"] for p in data])
-            return {"narratives":[{"id":p["id"],"narrative":story+" S_8" if len(data)>1 and p==rows[1] else story,
+            return {"narratives":[{"id":p["id"],"narrative":"TBD" if len(data)>1 and p==rows[1] else story,
                      "depth_note":""} for p in data]}
         path=self.root/"individual.json"
         result=write_chunk(rows,ask,rows,"write-test",Checkpoint(path,{"test":1}))
