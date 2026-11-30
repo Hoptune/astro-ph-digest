@@ -7,3 +7,7 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_expires ON sessions(expires);
 CREATE INDEX IF NOT EXISTS oauth_state_expires ON oauth_state(expires);
+
+CREATE TABLE IF NOT EXISTS deepseek_dispatch_guard (
+  id INTEGER PRIMARY KEY CHECK(id=1), until_ts INTEGER NOT NULL
+);
