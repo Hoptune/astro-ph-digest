@@ -126,3 +126,10 @@ details>summary{cursor:pointer}
   .tab-list .tab{font-size:.9rem;padding:.25rem .55rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Account status stays visible near the title on desktop and mobile. */
+.digest-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1rem;margin-bottom:.55rem}
+.digest-heading h1{margin:0}
+.account-button{font-size:.88rem;white-space:nowrap}
+.account-button[data-connected=true]{background:var(--ink);color:var(--on-ink)}
+@media(max-width:560px){.digest-heading{align-items:flex-start}.account-button{margin-bottom:.15rem}}
