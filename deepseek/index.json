@@ -3,6 +3,13 @@
   "reports": [
     {
       "date": "2026-11-25",
+      "model": "deepseek-v4-pro",
+      "run_id": 46362443214,
+      "scope": "standard",
+      "paper_count": 35
+    },
+    {
+      "date": "2026-11-25",
       "model": "deepseek-flash",
       "run_id": 46360458560,
       "scope": "legacy-extended",
