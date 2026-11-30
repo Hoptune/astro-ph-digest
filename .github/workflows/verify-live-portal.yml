@@ -36,10 +36,12 @@ jobs:
                   page.on('console',lambda m: print('Console:',m.type,m.text) if m.type=='error' else None)
                   page.on('requestfailed',lambda r: print('Failed request:',r.url,r.failure))
                   try:
-                      response=page.goto(url+'?verify=20261130-auth1-'+str(attempt),wait_until='load',timeout=45000)
+                      response=page.goto(url+'?verify=20261130-auth2-'+str(attempt),wait_until='load',timeout=45000)
                       print('Final URL:',page.url,'HTTP:',response.status, 'Cache:',response.headers.get('cache-control'))
-                      expect(page.locator('#build-version')).to_have_text('Build 20261130-auth1',timeout=15000)
+                      expect(page.locator('#build-version')).to_have_text('Build 20261130-auth2',timeout=15000)
                       expect(page.locator('#date option[value="2026-11-26"]')).to_have_count(1,timeout=20000)
+                      expect(page.locator('#account-button')).to_have_text('Sign in with GitHub',timeout=20000)
+                      expect(page.locator('.owner-actions')).to_have_count(0)
                       page.locator('#date').select_option('2026-11-26')
                       report=page.request.get(url+'reports/2026-11-26.json').json()
                       import re
