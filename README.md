@@ -59,3 +59,7 @@ Set GH_TOKEN securely in the private runner environment before feedback.py. Hist
 
 ## Local preview
 Run python -m http.server 8000 and open http://localhost:8000. The archive starts empty. No example papers are presented as real literature.
+
+
+## Mathematical notation
+KaTeX auto-render uses exact release and integrity-pinned assets. Preserve original arXiv title and abstract TeX unchanged. Write mathematical expressions in generated summaries with $...$ or \(...\) for inline math and $$...$$ or \[...\] for display equations; JSON must correctly escape backslashes. Render on each redraw with trust disabled. Unsupported commands fall back to readable raw TeX. Run browser smoke tests with python -m pip install playwright, python -m playwright install chromium, and python test_portal_math.py. See PROJECT_SPEC.md section 19.
