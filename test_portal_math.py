@@ -41,7 +41,20 @@ def main():
                 else:
                     route.fulfill(status=200,headers=headers,json={"runs":[{"id":456,"title":"DeepSeek test","status":"in_progress"}] if dispatches else []})
             page.route("https://auth.zwshao.com/deepseek/**",mock_deepseek)
+            # Fixture is mock-only, never published as a real report.
+            archive_url="https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/"
+            sample={"date":"2026-11-25","provider":"deepseek","model":"deepseek-flash","run_id":12345,"coverage":{"scope":"standard"},"summary":"Mock alternative report","highlights":[],"papers":[]}
+            page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[{"date":"2026-11-25","model":"deepseek-flash","run_id":12345,"scope":"standard","paper_count":0}]}))
+            page.route(archive_url+"2026-11-25/deepseek-flash/12345.json",lambda route:route.fulfill(json=sample))
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
+            expect(page.locator("#provider")).to_have_value("gpt")
+            page.locator("#date").select_option("2026-11-25")
+            expect(page.locator("#provider")).to_have_value("deepseek:12345")
+            expect(page.locator("#summary .summary-text")).to_contain_text("Mock alternative report")
+            expect(page.locator("#summary")).to_contain_text("DeepSeek Flash")
+            page.locator("#date").select_option("2026-11-26")
+            expect(page.locator("#provider")).to_have_value("gpt")
+            expect(page.locator("#summary .summary-text")).to_contain_text("254 unique records")
             expect(page.locator("#date option[value='2026-11-26']")).to_have_count(1,timeout=30000)
             expect(page.locator("#date option[value^=preview]")).to_have_count(0)
             expect(page.locator("#date")).not_to_contain_text("Historical test")
