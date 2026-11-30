@@ -48,6 +48,8 @@ def main():
             page.route(archive_url+"2026-11-25/deepseek-flash/12345.json",lambda route:route.fulfill(json=sample))
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-11-26"]}))
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
+            expect(page.locator("#report-controls")).to_be_visible()
+            expect(page.locator("#liked")).not_to_be_visible()
             expect(page.locator("#provider")).to_have_value("gpt")
             page.locator("#date").select_option("2026-11-25")
             expect(page.locator("#provider")).to_have_value("deepseek:12345")
@@ -132,6 +134,7 @@ def main():
             session["connected"]=True
             page.reload(wait_until="load")
             expect(page.locator("#account-button")).to_have_text("✓ Signed in as Hoptune",timeout=20000)
+            expect(page.locator("#liked")).to_be_visible()
             expect(page.locator("#papers article").first.get_by_role("button",name="Like",exact=True)).to_be_visible()
             expect(page.locator("#generation-toggle")).to_be_visible()
             expect(page.locator("#generation-panel")).not_to_be_visible()
@@ -178,6 +181,21 @@ def main():
             expect(page.locator("#account-button")).to_have_text("Sign in with GitHub",timeout=20000)
             expect(page.locator(".owner-actions")).to_have_count(0)
             print("Account status, session restoration and signed-out controls verified with mock API")
+            # Empty indexes: public readers see no disabled filters; owners can still generate.
+            page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":[]}))
+            page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[]}))
+            page.reload(wait_until="load")
+            expect(page.get_by_role("heading",name="No digests available yet.")).to_be_visible()
+            expect(page.locator("#report-controls")).not_to_be_visible()
+            expect(page.locator("#liked")).not_to_be_visible()
+            expect(page.locator("#generation-toggle")).not_to_be_visible()
+            session["connected"]=True
+            page.reload(wait_until="load")
+            expect(page.locator("#generation-toggle")).to_be_visible()
+            expect(page.locator("#report-controls")).not_to_be_visible()
+            page.locator("#generation-toggle").click()
+            expect(page.get_by_role("dialog",name="Generate digest")).to_be_visible()
+            page.locator("#generation-close").click()
             browser.close()
     finally:
         server.shutdown()
