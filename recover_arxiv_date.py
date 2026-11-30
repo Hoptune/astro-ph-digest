@@ -18,14 +18,6 @@ LIMITATION = ("Historical recovery from arXiv's dated recent listings; "
               "Abstracts are retrieved at recovery time, not necessarily the versions available on that date.")
 HEADING = re.compile(r"^([A-Za-z]{3},\s+\d{1,2}\s+[A-Za-z]{3}\s+\d{4})\s*\(showing\s+([\d,]+)\s+of\s+([\d,]+)\s+entries?\s*\)$", re.I)
 
-def primary_category(subjects):
-    # arXiv lists the primary subject first, normally as "Name (category)".
-    first = subjects.split(";", 1)[0].strip()
-    match = re.search(r"\(([a-z][a-z-]*(?:\.[A-Za-z0-9-]+)?)\)\s*$", first)
-    if match:
-        return match[1]
-    return first if re.fullmatch(r"[a-z][a-z-]*(?:\.[A-Za-z0-9-]+)?",first) else ""
-
 def parse_recent(category, url, raw, http_date, date):
     soup = BeautifulSoup(raw, "html.parser")
     blocks = {}
@@ -53,7 +45,7 @@ def parse_recent(category, url, raw, http_date, date):
         subjects=clean(desc.select_one(".list-subjects"),"Subjects:")
         blocks[active][2].append({"id":pid,"title":clean(desc.select_one(".list-title"),"Title:"),
             "authors":[clean(a) for a in desc.select(".list-authors a")],
-            "subjects":subjects,"recent_primary_category":primary_category(subjects),
+            "subjects":subjects,
             "abstract":"","kind":"recent-list","listing":category,"source":"https://arxiv.org/abs/"+pid})
     if date not in blocks:
         raise ValueError(f"{category}: date absent from official recent listing: {date}")
