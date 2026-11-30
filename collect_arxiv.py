@@ -59,9 +59,8 @@ def fetch(category):
         shown, total = (int(x.replace(",", "")) for x in count.groups())
         if shown != total:
             raise ValueError(f"{category}: truncated listing {shown}/{total}")
-        dl = header.find_next_sibling()
-        while dl is not None and dl.name not in ("dl", "h3"):
-            dl = dl.find_next_sibling()
+        # Section headings and lists can be wrapped in separate containers.
+        dl = header.find_next(["dl", "h3"])
         if dl is None or dl.name != "dl":
             if total == 0:
                 blocks.append({"kind":kind,"count":0})
