@@ -63,7 +63,10 @@ def load_batch(root, date):
         require(p["source"] == "https://arxiv.org/abs/"+i, "Nonofficial source or identifier mismatch")
         require(all(isinstance(p[k],str) and p[k].strip() for k in ("title","abstract")), "Missing original paper metadata")
         require(isinstance(p["authors"],list) and p["authors"] and all(isinstance(a,str) and a.strip() for a in p["authors"]), "Missing original authors")
-    return m,rows
+    # Legacy manifests may contain broader collection; never send those records to a provider.
+    astro_rows=[p for p in rows if any(x.get("category") in CATEGORIES for x in p.get("listings",[]))]
+    require(all(isinstance(p.get("listings"),list) for p in rows),"Missing official listing membership")
+    return m,astro_rows
 
 class ProviderFailure(RuntimeError):
     """Only internally constructed, safe diagnostic codes."""
@@ -471,7 +474,7 @@ def generate(root,date,model,ask,checkpoint_path=None):
         print(f"Written {min(start+3,len(ranked))}/{len(ranked)} narratives",flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"editorial_version":"1.0","editorial_sha256":contract_hash(),"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()
