@@ -18,7 +18,7 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
       "id": "arXiv ID",
       "title": "Original title",
       "authors": ["Full author name"],
-      "abstract": "Original abstract or omit if not available",
+      "abstract": "Complete original abstract from verified official arXiv metadata",
       "section": "Cosmology & Galaxies",
       "topics": ["weak-lensing"],
       "topic_score": 8,
@@ -34,6 +34,8 @@ The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement
   ]
 }
 ```
+Every paper in a newly published daily report must include a nonempty original abstract copied from the corresponding verified official arXiv record, preserving text and matching its version where applicable. The portal displays it in a collapsed-by-default, expandable section and includes it in search. Verify abstract coverage before publishing; recover missing metadata from official arXiv rather than inventing an abstract or silently omitting it. Older historical test entries may show a link to the official abstract if their text has not been archived.
+
 Other section names: Stellar Evolution & Chemical Abundances; Other noteworthy papers. Do not invent papers or scores from unavailable inputs. Public relevance scores can indirectly reflect preferences; raw feedback must stay private.
 
 ## Private feedback setup
