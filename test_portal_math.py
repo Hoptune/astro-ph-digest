@@ -38,7 +38,7 @@ def main():
             expect(card).to_have_count(1,timeout=30000)
             expect(card.locator("h3 .katex")).to_have_count(1)
             expect(card.locator(".paper-story .katex").first).to_be_visible()
-            expect(page.locator("#summary .katex").first).to_be_visible()
+            expect(page.locator("#summary .highlight-link")).to_have_count(5)
             expect(page.locator("#summary .summary-highlights li")).to_have_count(5)
             expect(page.locator("#summary .summary-text")).to_contain_text("254 unique records")
             expect(page.locator("#summary .method")).to_have_count(0)
@@ -81,6 +81,19 @@ def main():
                 assert actual_ids()==expected_ids(selected), "Incorrect category ranking: "+section
             page.get_by_role("button",name="All areas").click()
             assert actual_ids()==expected_ids(ordered), "Global ranking not restored"
+            # Every highlight resolves to a paper in this report, even when filters hide it.
+            expected_links=["#paper-"+h["paper_ids"][0] for h in report["highlights"]]
+            assert page.locator("#summary .highlight-link").evaluate_all("(nodes) => nodes.map(n => n.getAttribute('href'))")==expected_links
+            expect(page.get_by_role("heading",name="Recommended reading")).to_have_count(0)
+            for href in expected_links:
+                page.locator("#search").fill("no-paper-matches-this-unique-query")
+                expect(page.locator("#papers article")).to_have_count(0)
+                page.locator("#summary a[href='"+href+"']").click()
+                expect(page.locator(href)).to_be_in_viewport()
+                assert page.evaluate("location.hash")==href
+                expect(page.locator("#search")).to_have_value("")
+            assert actual_ids()==expected_ids(ordered)
+            print("All five highlight links resolve to the correct paper summaries")
             print("Global relevance and category ranking verified for",len(ordered),"papers")
             print("Rendered math nodes:",page.locator("#papers .katex").count())
             print("Fallback math errors:",page.locator("#papers .katex-error").count())
