@@ -256,3 +256,12 @@ class AlternativeTest(unittest.TestCase):
         with self.assertRaises(ProviderFailure):
             write_chunk(rows,ask,rows,"write-test")
         self.assertEqual(len(calls),1)
+
+    def test_legacy_collection_ignores_non_astro_ph_only_records(self):
+        other={**self.p,"id":"2611.12346","source":"https://arxiv.org/abs/2611.12346","listings":[{"category":"hep-ph","kind":"new"}]}
+        self.m["paper_count"]=2
+        (self.base/"manifest.json").write_text(json.dumps(self.m))
+        (self.base/"papers-01.jsonl").write_text(json.dumps(self.p)+"\n"+json.dumps(other)+"\n")
+        manifest,rows=load_batch(self.root,self.date)
+        self.assertEqual(manifest["paper_count"],2)
+        self.assertEqual([p["id"] for p in rows],[self.p["id"]])
