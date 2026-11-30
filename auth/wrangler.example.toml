@@ -1,8 +1,6 @@
 name = "astro-ph-auth"
-main = "worker.mjs"
+pages_build_output_dir = "./dist"
 compatibility_date = "2026-11-30"
-workers_dev = false
-preview_urls = false
 
 [vars]
 PORTAL_ORIGIN = "https://zwshao.com"
@@ -14,14 +12,8 @@ FEEDBACK_REPO = "Hoptune/astro-ph-feedback"
 FEEDBACK_ISSUE = "1"
 GITHUB_CLIENT_ID = "REPLACE_WITH_GITHUB_APP_CLIENT_ID"
 
-[[routes]]
-pattern = "auth.zwshao.com"
-custom_domain = true
-
 [[d1_databases]]
 binding = "DB"
 database_name = "astro-ph-auth"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 
-[triggers]
-crons = ["17 4 * * *"]
