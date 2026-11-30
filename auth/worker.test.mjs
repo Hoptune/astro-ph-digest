@@ -14,7 +14,7 @@ function setup(){
 }
 function req(path,method='GET',cookie='',body,site=portal){return new Request(origin+path,{method,headers:{...(site?{Origin:site}:{}),...(cookie?{Cookie:cookie}:{}),...(body!==undefined?{'Content-Type':'application/json'}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})})}
 function cookies(r,name){return r.headers.getSetCookie().find(s=>s.startsWith(name+'='))?.split(';')[0]||''}
-function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=false}={}){
+function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=false,installationAccess='write',digestInstalled=true}={}){
   let exchanges=0,posts=[],comments=[],dispatches=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{
     assert.equal(opts.redirect,"manual","Use Cloudflare-compatible redirect mode without forwarding credentials");
@@ -32,6 +32,8 @@ function stub(t,{owner='Hoptune',privateRepo=true,activeRun=false,actionsDenied=
       return reply({date:'2026-11-26',source_policy:'official arXiv only',complete_astro_ph:true,paper_count:254,files:['chunk']});
     }
     assert.equal(u.origin,'https://api.github.com');
+    if(u.pathname==='/user/installations')return reply({installations:[{id:100,account:{id:37148006},permissions:{actions:installationAccess}}]});
+    if(u.pathname==='/user/installations/100/repositories')return reply({repositories:digestInstalled?[{full_name:'Hoptune/astro-ph-digest'}]:[{full_name:'Hoptune/astro-ph-feedback'}]});
     if(u.pathname==='/repos/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml/runs'){
       if(actionsDenied)return new Response(null,{status:403});
       return reply({workflow_runs:activeRun?[{id:123,actor:{id:37148006},event:'workflow_dispatch',head_branch:'main',status:'in_progress',display_title:'DeepSeek test'}]:[]});
@@ -126,3 +128,5 @@ test('DeepSeek overlapping runs are blocked',async t=>{const fake=stub(t,{active
 test('missing Actions permission fails closed',async t=>{const fake=stub(t,{actionsDenied:true}),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/deepseek/runs','GET',l.session),env)).status,403);assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,{date:'2026-11-26',model:'deepseek-flash'}),env)).status,403);assert.equal(fake.dispatches.length,0);sql.close()});
 
 test('unarchived historical date can be dispatched for official recovery',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);const input={date:'2026-11-25',model:'deepseek-flash'};assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,input),env)).status,202);assert.deepEqual(fake.dispatches,[{ref:'main',inputs:input}]);sql.close()});
+
+test('Actions rejection distinguishes missing repository from insufficient permission',async t=>{for(const [settings,diagnosis] of [[{installationAccess:'read'},'actions-read-only'],[{digestInstalled:false},'digest-repository-not-installed'],[{},'actions-write-confirmed']]){const fake=stub(t,{actionsDenied:true,...settings}),{env,sql}=setup(),l=await login(env);const r=await handle(req('/deepseek/runs','GET',l.session),env);assert.equal(r.status,403);assert.match((await r.json()).error,new RegExp('run-list HTTP 403; diagnostic: '+diagnosis));assert.equal(fake.dispatches.length,0);sql.close();t.mock.restoreAll()}});
