@@ -1,0 +1,281 @@
+{
+  "date": "2026-08-10",
+  "kind": "historical_preview",
+  "coverage": "Selected sample, not a complete daily report",
+  "source": "https://arxiv.org/list/astro-ph/new",
+  "summary": "HISTORICAL TEST — 10 August 2026 announcement. The newest official listing accessible during the 30 November test was cached from August; a current November batch could not be verified. This selection of ten real papers is for testing the portal, ratings and author following, not a comprehensive daily digest. Every paper was checked against its official arXiv abstract page. Summaries are abstract-based. No mirrors were used.",
+  "ranking_method": "Provisional editorial topic, novelty and usefulness scores; neutral author prior; no measured embeddings or feedback.",
+  "top_recommendations": [
+    "2608.06927",
+    "2608.07377",
+    "2608.06954"
+  ],
+  "papers": [
+    {
+      "id": "2608.06927",
+      "title": "Joint Geometric and Dynamical Constraints on Cosmology from Anisotropies in Galaxy Intrinsic-Alignment Correlations",
+      "authors": [
+        "Teppei Okumura"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "intrinsic alignments",
+        "galaxy clustering",
+        "RSD",
+        "BAO"
+      ],
+      "topic_score": 10,
+      "novelty_score": 9,
+      "usefulness_score": 10,
+      "score": 8.9,
+      "summary": "Galaxy orientations provide a complementary probe of geometry and growth rather than solely a weak-lensing systematic.",
+      "methods": "BOSS spectroscopy and DESI Legacy Imaging Survey shapes; anisotropic GI and II multipoles at redshifts 0.43–0.7.",
+      "findings": "Adding shape correlations reduces fractional errors on fσ8, angular diameter distance and expansion rate by 32%, 18% and 29%, respectively.",
+      "limitations": "The inferred dark-energy equation of state depends on the minimum separation adopted.",
+      "relevance": "Directly relevant to joint clustering–shape cosmology.",
+      "source": "https://arxiv.org/abs/2608.06927"
+    },
+    {
+      "id": "2608.07377",
+      "title": "KiDS-1000: Improved constraints on cosmology, intrinsic alignments and baryonic feedback from clipped cosmic shear",
+      "authors": [
+        "Benjamin Giblin",
+        "Joachim Harnois-Déraps",
+        "Louise Paquereau",
+        "Catherine Heymans"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "weak lensing",
+        "baryonic feedback",
+        "intrinsic alignments"
+      ],
+      "topic_score": 10,
+      "novelty_score": 9,
+      "usefulness_score": 10,
+      "score": 8.9,
+      "summary": "Suppressing peaks in reconstructed density maps yields a complementary shear statistic sensitive to nonlinear information.",
+      "methods": "Gaussian-process emulation of clipped and standard shear correlations using gravity-only and hydrodynamic simulations.",
+      "findings": "Joint constraints include S8 = 0.724 ± 0.027; S8 and w0 uncertainties shrink by 16% and 24%.",
+      "limitations": "The inference depends on the simulation-based calibration and modeled observational systematics.",
+      "relevance": "Useful for assessing baryonic effects and extracting information beyond ordinary two-point statistics.",
+      "source": "https://arxiv.org/abs/2608.07377"
+    },
+    {
+      "id": "2608.06954",
+      "title": "Discovery of the λ Bootis phenomenon in an early B-type star",
+      "authors": [
+        "J. Olbermann",
+        "P. Aschenbrenner",
+        "N. Przybilla"
+      ],
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "massive stars",
+        "stellar abundances",
+        "non-LTE spectroscopy"
+      ],
+      "topic_score": 10,
+      "novelty_score": 9,
+      "usefulness_score": 9,
+      "score": 8.8,
+      "summary": "HD 37356 shows an unusual abundance pattern previously associated primarily with cooler A-type stars.",
+      "methods": "Hybrid non-LTE atmosphere analysis, spectral emulation, Bayesian fitting and Gaia-based stellar parameters.",
+      "findings": "Refractory abundances are 0.25–0.45 dex below the reference pattern while volatile elements remain near standard values.",
+      "limitations": "The preferred depleted-gas accretion explanation requires sufficiently slow rotation to preserve the surface pattern.",
+      "relevance": "Relevant to interpreting abundance patterns in hot massive stars.",
+      "source": "https://arxiv.org/abs/2608.06954"
+    },
+    {
+      "id": "2608.06455",
+      "title": "Beyond Feedback: Disentangling Baryonic Effects with tSZ×FRB Cross-Correlations",
+      "authors": [
+        "Isabel Medlock",
+        "Daisuke Nagai"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "baryonic feedback",
+        "cluster gas",
+        "cross-correlations"
+      ],
+      "topic_score": 9,
+      "novelty_score": 9,
+      "usefulness_score": 9,
+      "score": 8.2,
+      "summary": "Combining electron density information from FRBs with pressure information from tSZ helps separate gas expulsion and nonthermal support.",
+      "methods": "Baryon Pasting model with independently adjustable feedback and nonthermal pressure parameters.",
+      "findings": "In an idealized noise-free case the conditional correlation falls from 0.96 to 0.08 and the joint figure of merit increases nineteenfold.",
+      "limitations": "The strongest improvements are forecasts and depend on the adopted gas model.",
+      "relevance": "Provides complementary constraints on baryonic physics relevant to lensing and cluster cosmology.",
+      "source": "https://arxiv.org/abs/2608.06455"
+    },
+    {
+      "id": "2608.06666",
+      "title": "Detailed Abundance Determination of Metal-Poor Stars with X-Shooter II. - Chemically Disentangling the Halo, Disk and GSE",
+      "authors": [
+        "Benjamin D. C. Lowe",
+        "Luca Casagrande",
+        "Thomas Nordlander",
+        "Gary S. Da Costa",
+        "Norbert Christlieb"
+      ],
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "stellar abundances",
+        "nucleosynthesis",
+        "chemical evolution"
+      ],
+      "topic_score": 9,
+      "novelty_score": 8,
+      "usefulness_score": 9,
+      "score": 8.1,
+      "summary": "Element ratios and orbital classifications differentiate early Milky Way populations.",
+      "methods": "X-Shooter spectroscopy of 23 extremely metal-poor candidates across two studies, complemented by 315 literature stars.",
+      "findings": "The prograde disk [Sc/Mg] slope is −0.6 dex/dex compared with −0.04 for the halo; difference significance is 3.95σ.",
+      "limitations": "The origin of Sc depletion is unresolved; a proposed hypernova signature needs Zn measurements.",
+      "relevance": "Provides observational tests of element production and enrichment histories.",
+      "source": "https://arxiv.org/abs/2608.06666"
+    },
+    {
+      "id": "2608.06463",
+      "title": "JWST PRIMER: Post-starburst galaxies dominate the low-mass quiescent galaxy population since z~2",
+      "authors": [
+        "Thomas de Lisle",
+        "David T. Maltby",
+        "Omar Almaini",
+        "Vivienne Wild",
+        "Elizabeth Taylor",
+        "Kate Rowlands",
+        "Guillaume Hewitt",
+        "Maya Skarbinski",
+        "James S. Dunlop",
+        "Adam C. Carnall",
+        "Anton M. Koekemoer",
+        "Norman A. Grogin",
+        "Derek J. McLeod"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "galaxy evolution",
+        "quenching",
+        "stellar mass functions"
+      ],
+      "topic_score": 9,
+      "novelty_score": 8,
+      "usefulness_score": 9,
+      "score": 8.1,
+      "summary": "Post-starburst systems account for much of the low-mass rise in the quenched mass function out to redshift two.",
+      "methods": "Photometric selection in the JWST PRIMER UDS field identifies over 800 post-starburst systems at z=0.5–3.",
+      "findings": "A simple irreversible transition into passive galaxies overpredicts the later passive population.",
+      "limitations": "Visibility times, rejuvenation, disruption and selection complicate the interpretation.",
+      "relevance": "Useful for understanding low-mass quenching and galaxy-population modeling.",
+      "source": "https://arxiv.org/abs/2608.06463"
+    },
+    {
+      "id": "2608.06716",
+      "title": "Radio Constraints on the Circumstellar Environment of the Type IIb Supernova SN 2024iss",
+      "authors": [
+        "Yuhei Iwata",
+        "Tomoki Matsuoka",
+        "Masanori Akimoto",
+        "Keiichi Maeda",
+        "Nozomu Tominaga",
+        "Yoshinori Yonekura",
+        "Takashi J. Moriya",
+        "Kotaro Niinuma",
+        "Kenta Fujisawa"
+      ],
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "massive stars",
+        "supernovae",
+        "mass loss",
+        "circumstellar medium"
+      ],
+      "topic_score": 9,
+      "novelty_score": 8,
+      "usefulness_score": 8,
+      "score": 8,
+      "summary": "Radio observations probe the wind and immediate surroundings of a stripped-envelope supernova progenitor.",
+      "methods": "6.9 and 8.4 GHz monitoring and synchrotron self-absorption modeling.",
+      "findings": "Inferred mass loss is about 2.5×10⁻⁶ solar masses per year for an assumed 100 km/s wind.",
+      "limitations": "The proposed compact dense circumstellar structure is an interpretation of the shock-speed discrepancy, not a direct detection.",
+      "relevance": "Constrains pre-explosion mass loss in massive stars.",
+      "source": "https://arxiv.org/abs/2608.06716"
+    },
+    {
+      "id": "2608.06978",
+      "title": "Smoothed particle magnetohydrodynamics for simulations of galaxy and cosmic structure formation",
+      "authors": [
+        "Orestis A. Karapiperis",
+        "Matthieu Schaller",
+        "Nikyta Shchutskyi",
+        "Federico A. Stasyszyn",
+        "Maarten Elion"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "SWIFT",
+        "cosmological simulations",
+        "magnetohydrodynamics"
+      ],
+      "topic_score": 8,
+      "novelty_score": 9,
+      "usefulness_score": 8,
+      "score": 7.5,
+      "summary": "A new magnetic-field solver in SWIFT is designed for compatibility with galaxy-formation subgrid prescriptions.",
+      "methods": "Conservative particle formulation, divergence cleaning and numerical convergence tests.",
+      "findings": "Demonstrations include protostellar jets, cluster dynamo amplification and an EAGLE-model disk galaxy.",
+      "limitations": "The abstract reports tests rather than a calibrated effect on cosmological observables.",
+      "relevance": "Relevant to future hydrodynamical simulation modeling.",
+      "source": "https://arxiv.org/abs/2608.06978"
+    },
+    {
+      "id": "2608.07247",
+      "title": "A Review of Galaxy Quenching -- Part II: Theoretical Solutions and Direct Observational Tests",
+      "authors": [
+        "Asa F. L. Bluck"
+      ],
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "galaxy quenching",
+        "AGN feedback",
+        "satellites"
+      ],
+      "topic_score": 8,
+      "novelty_score": 7,
+      "usefulness_score": 9,
+      "score": 7.4,
+      "summary": "A wide-ranging review compares feedback, environmental mechanisms, mergers and dynamical stabilization.",
+      "methods": "Synthesizes numerical models and observational tests.",
+      "findings": "Distinguishes preventive and ejective feedback as well as satellite-specific quenching channels.",
+      "limitations": "A review rather than a new measurement.",
+      "relevance": "Useful background for connecting galaxy evolution to halo environment.",
+      "source": "https://arxiv.org/abs/2608.07247"
+    },
+    {
+      "id": "2608.07455",
+      "title": "White Dwarf Kicks via Episodic Mass Ejection from Red Giant Stars",
+      "authors": [
+        "Jim Fuller"
+      ],
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "stellar evolution",
+        "mass loss",
+        "binaries"
+      ],
+      "topic_score": 7,
+      "novelty_score": 8,
+      "usefulness_score": 7,
+      "score": 6.7,
+      "summary": "Randomly oriented asymmetric ejections during red-giant evolution can accumulate into a remnant recoil.",
+      "methods": "Simple hydrodynamic mass-loss models and stochastic binary-orbit integrations.",
+      "findings": "Nominal parameters yield a net recoil near 0.5 km/s; widely separated binaries may become unbound.",
+      "limitations": "The prediction depends on uncertain individual ejection masses and momentum asymmetries.",
+      "relevance": "A useful lower-priority example of mass-loss physics.",
+      "source": "https://arxiv.org/abs/2608.07455"
+    }
+  ]
+}
