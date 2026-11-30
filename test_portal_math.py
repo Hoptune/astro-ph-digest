@@ -13,6 +13,15 @@ def main():
         with sync_playwright() as p:
             browser=p.chromium.launch()
             page=browser.new_page(viewport={"width":390,"height":844})
+            # Simulate the private session API; never contact the real backend in CI.
+            session={"connected":False}
+            def mock_session(route):
+                assert route.request.method=="GET"
+                route.fulfill(status=200 if session["connected"] else 401,
+                              headers={"Access-Control-Allow-Origin":f"http://127.0.0.1:{server.server_port}",
+                                       "Access-Control-Allow-Credentials":"true"},
+                              json={"connected":True,"login":"Hoptune","votes":[],"follows":[]} if session["connected"] else {"error":"Sign in required"})
+            page.route("https://auth.zwshao.com/session",mock_session)
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
             expect(page.locator("#date option[value='2026-11-26']")).to_have_count(1,timeout=30000)
             page.locator("#date").select_option("2026-11-26")
@@ -63,6 +72,21 @@ def main():
             print("Global relevance and category ranking verified for",len(ordered),"papers")
             print("Rendered math nodes:",page.locator("#papers .katex").count())
             print("Fallback math errors:",page.locator("#papers .katex-error").count())
+            # Account status must reflect an authenticated session, not a URL flag.
+            expect(page.locator("#account-button")).to_have_text("Sign in with GitHub")
+            expect(page.locator(".owner-actions")).to_have_count(0)
+            session["connected"]=True
+            page.reload(wait_until="load")
+            expect(page.locator("#account-button")).to_have_text("✓ Signed in as Hoptune",timeout=20000)
+            expect(page.locator("#papers article").first.get_by_role("button",name="Like",exact=True)).to_be_visible()
+            page.locator("#account-button").click()
+            expect(page.locator("#owner-panel")).to_have_attribute("open","")
+            expect(page.locator("#disconnect")).to_be_visible()
+            session["connected"]=False
+            page.reload(wait_until="load")
+            expect(page.locator("#account-button")).to_have_text("Sign in with GitHub",timeout=20000)
+            expect(page.locator(".owner-actions")).to_have_count(0)
+            print("Account status, session restoration and signed-out controls verified with mock API")
             browser.close()
     finally:
         server.shutdown()
