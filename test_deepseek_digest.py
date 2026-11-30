@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope
+from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -18,16 +18,26 @@ class AlternativeTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
     def test_generate_preserves_metadata(self):
+        stages=[]
         def ask(task,data):
-            if "decisions" in task:
-                return {"decisions":[{"id":self.p["id"],"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":8,"novelty_score":7,"usefulness_score":9,"narrative":"A scientific sentence about cosmology. "*12,"title":"Fabricated title"}]}
-            return {"highlights":[{"text":"Cosmology","paper_ids":[self.p["id"]]}]}
+            stages.append(task.split(".",1)[0])
+            pid=self.p["id"]
+            if task.startswith("STAGE 1"):
+                return {"screening":[{"id":pid,"include":True,"topic_score":8,"novelty_score":7,"usefulness_score":9,"rationale":"The method advances cosmological inference."}]}
+            if task.startswith("STAGE 2"):
+                return {"decisions":[{"id":pid,"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":8,"novelty_score":7,"usefulness_score":9,"title":"Fabricated title"}]}
+            if task.startswith("STAGE 3"):
+                return {"narratives":[{"id":pid,"narrative":"A scientific sentence about cosmology. "*12,"depth_note":"The abstract supplies limited methodological details."}]}
+            return {"highlights":[{"text":"A new method for cosmological inference","paper_ids":[pid]}]}
         r=generate(self.root,self.date,"deepseek-flash",ask)
         self.assertEqual(r["papers"][0]["title"],self.p["title"])
         self.assertEqual(r["papers"][0]["abstract"],self.p["abstract"])
         self.assertEqual(r["papers"][0]["authors"],self.p["authors"])
         self.assertTrue(r["alternative"])
         self.assertEqual(r["coverage"]["screened_records"],1)
+        self.assertEqual(r["coverage"]["editorial_sha256"],contract_hash())
+        self.assertEqual(stages,["STAGE 1 SCREEN","STAGE 2 GLOBAL CALIBRATION","STAGE 3 WRITE","STAGE 4 HIGHLIGHTS"])
+        self.assertEqual(r["papers"][0]["editorial_tier"],"featured")
     def test_bad_count(self):
         self.m["paper_count"]=2
         (self.base/"manifest.json").write_text(json.dumps(self.m))
@@ -53,7 +63,7 @@ class AlternativeTest(unittest.TestCase):
         (self.base/"manifest.json").write_text(json.dumps(self.m))
         self.p["listings"]=[{"category":"astro-ph","kind":"recent-list"}]
         (self.base/"papers-01.jsonl").write_text(json.dumps(self.p)+"\n")
-        r=generate(self.root,self.date,"deepseek-flash",lambda task,data:{"decisions":[{"id":self.p["id"],"include":False}]})
+        r=generate(self.root,self.date,"deepseek-flash",lambda task,data:({"screening":[{"id":self.p["id"],"include":False,"topic_score":2,"novelty_score":3,"usefulness_score":1,"rationale":"No relevant scientific result."}]} if task.startswith("STAGE 1") else {"decisions":[{"id":self.p["id"],"include":False}]}))
         self.assertEqual(r["coverage"]["mode"],"historical-recent")
         self.assertIn("Replacement coverage not guaranteed.",r["summary"])
         self.assertTrue(r["source"].endswith("/recent"))
@@ -103,3 +113,38 @@ class AlternativeTest(unittest.TestCase):
     def test_fixed_historical_scope(self):
         rows=[{"id":"1","listings":[{"category":"astro-ph","kind":"recent-list"}]},{"id":"2","listings":[{"category":"astro-ph","kind":"recent-list"}]},{"id":"3","listings":[{"category":"hep-ph","kind":"recent-list"}]}]
         self.assertEqual([p["id"] for p in select_scope(rows,True)],["1","2"])
+
+    def test_shared_contract_is_present_and_scoped(self):
+        contract=editorial_contract()
+        self.assertIn("Stage 2",contract)
+        self.assertIn("250–450",contract)
+        self.assertNotIn("Hoptune/astro-ph-feedback",contract)
+        self.assertEqual(len(contract_hash()),64)
+
+    def test_global_rank_can_recover_initial_exclusions(self):
+        rows=[self.p,{**self.p,"id":"2611.12346"}]
+        def item(p,score):
+            return {"id":p["id"],"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":score,"novelty_score":8,"usefulness_score":8}
+        ranked=global_rank(rows,{"decisions":[item(rows[0],7),item(rows[1],10)]})
+        self.assertEqual([p["id"] for p in ranked],["2611.12346","2611.12345"])
+        with self.assertRaises(ValueError):
+            global_rank(rows,{"decisions":[item(rows[0],7),item(rows[0],7)]})
+
+    def test_writing_and_highlight_validation(self):
+        paper={**self.p,"editorial_tier":"featured"}
+        text="A scientific sentence about cosmology. "*12
+        with self.assertRaises(ValueError):
+            validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text}]})
+        with self.assertRaises(ValueError):
+            validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text+" S_8","depth_note":"The abstract supplies limited methodological details."}]})
+        self.assertEqual(len(validate_narratives([paper],{"narratives":[{"id":paper["id"],"narrative":text,"depth_note":"The abstract supplies limited methodological details."}]})),1)
+        with self.assertRaises(ValueError):
+            concise_highlights({"highlights":[{"text":"Long highlight "*20,"paper_ids":[paper["id"]]}]},[paper])
+
+    def test_staged_screening_splits_invalid_response(self):
+        rows=[self.p,{**self.p,"id":"2611.12346"}]
+        def ask(task,data):
+            if len(data)>1: return {"screening":[]}
+            return {"screening":[{"id":data[0]["id"],"include":False,"topic_score":2,"novelty_score":3,"usefulness_score":1,"rationale":"No relevant scientific result."}]}
+        result=stage_chunk(rows,ask,SCREEN_TASK,rows,validate_screening,"test-stage")
+        self.assertEqual([x["id"] for x in result],[p["id"] for p in rows])
