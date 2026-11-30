@@ -59,3 +59,37 @@ jobs:
           path: alternative/digest.json
           if-no-files-found: error
           retention-days: 14
+
+  publish:
+    needs: alternative
+    if: github.repository == 'Hoptune/astro-ph-digest' && github.actor == 'Hoptune' && github.triggering_actor == 'Hoptune' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: deepseek-reports
+          path: archive
+      - uses: actions/download-artifact@v4
+        with:
+          name: deepseek-alternative-digest
+          path: generated
+      - name: Validate and archive report
+        env:
+          DATE: ${{ inputs.date }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          python archive_deepseek.py --root archive --report generated/digest.json --date "$DATE" --model "$MODEL" --run-id "$GITHUB_RUN_ID"
+          git -C archive config user.name 'github-actions[bot]'
+          git -C archive config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git -C archive add -- deepseek/
+          if ! git -C archive diff --cached --quiet; then
+            git -C archive commit -m "Archive DeepSeek run $GITHUB_RUN_ID"
+            git -C archive push origin HEAD:refs/heads/deepseek-reports
+          fi
