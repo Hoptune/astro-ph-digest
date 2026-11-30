@@ -4,16 +4,11 @@ on:
     workflows: ["Generate DeepSeek alternative digest"]
     types: [completed]
     branches: [main]
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/import-deepseek-nov25.yml
   workflow_dispatch:
     inputs:
       run_id:
         description: Successful DeepSeek run ID to import
         required: true
-        default: '46360458560'
         type: string
 permissions:
   contents: write
@@ -39,7 +34,7 @@ jobs:
         id: verified
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id || '46360458560' }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.run_id }}
         run: |
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           gh api "repos/Hoptune/astro-ph-digest/actions/runs/$RUN_ID" > run.json
