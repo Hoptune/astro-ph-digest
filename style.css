@@ -100,10 +100,6 @@ details>summary{cursor:pointer}
 .owner-actions .follow>summary{color:var(--muted);font-size:.92rem}
 .follow .actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .author{font-size:.85rem;padding:.15rem .5rem}
-.owner-panel{margin:2.5rem 1rem 0;color:var(--muted);font-size:.92rem}
-.owner-panel>summary{font-weight:500}
-.owner-panel p{margin:.5rem 0}
-.owner-panel .controls input{flex:1;min-width:12rem}
 .empty{padding:1rem 1.85rem;color:var(--muted)}
 
 .site-footer{margin-top:2rem;padding-top:.9rem;color:var(--muted);font-size:.92rem;text-align:center}
@@ -133,3 +129,6 @@ details>summary{cursor:pointer}
 .account-button{font-size:.88rem;white-space:nowrap}
 .account-button[data-connected=true]{background:var(--ink);color:var(--on-ink)}
 @media(max-width:560px){.digest-heading{align-items:flex-start}.account-button{margin-bottom:.15rem}}
+
+.account-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.account-controls [hidden]{display:none!important}
