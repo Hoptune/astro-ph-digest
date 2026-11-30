@@ -164,3 +164,10 @@ html:has(.generation-dialog[open]){overflow:hidden}
 #deepseek-runs li:last-child{border-bottom:0}
 #deepseek-runs .tab{font-size:.8rem;border-width:1px;padding:.1rem .4rem}
 @media(max-width:480px){.generation-dialog{width:calc(100% - 1.25rem);max-height:calc(100% - 1.25rem)}.generation-content{padding:1.1rem}.generation-fields{grid-template-columns:1fr}.generation-primary{width:100%}}
+
+/* A quiet empty archive; owner generation remains in the header. */
+#report-controls[hidden],#liked[hidden]{display:none!important}
+.archive-empty{text-align:center;padding:clamp(3rem,10vh,6rem) 1rem;max-width:38rem;margin:0 auto}
+.archive-empty h2{font-size:1.2rem;font-weight:600;margin:0 0 .5rem}
+.archive-empty p{margin:0;line-height:1.6;font-size:.95rem}
+#archive-status:empty{display:none}
