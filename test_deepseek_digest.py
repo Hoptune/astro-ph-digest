@@ -185,3 +185,51 @@ class AlternativeTest(unittest.TestCase):
         p={**self.p,"editorial_tier":"high"}
         with self.assertRaisesRegex(ProviderFailure,r"write-7:missing-narrative:2611\.12345"):
             validated_response(lambda task,data:{"narratives":[{"id":p["id"],"narrative":None}]},WRITE_TASK,[p],lambda value:validate_narratives([p],value),"write-7")
+
+    def test_failed_writing_resumes_screening_and_ranking(self):
+        path=self.root/"checkpoint"/"stages.json"
+        calls=[]
+        pid=self.p["id"]
+        def ask(task,data):
+            calls.append(task[:7])
+            if task.startswith("STAGE 1"):
+                return {"screening":[{"id":pid,"include":True,"topic_score":8,"novelty_score":7,"usefulness_score":9,"rationale":"The method advances cosmological inference."}]}
+            if task.startswith("STAGE 2"):
+                return {"decisions":[{"id":pid,"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":8,"novelty_score":7,"usefulness_score":9}]}
+            raise ProviderFailure("http-402")
+        with self.assertRaises(ProviderFailure):
+            generate(self.root,self.date,"deepseek-flash",ask,checkpoint_path=path)
+        self.assertEqual(calls,["STAGE 1","STAGE 2","STAGE 3"])
+        self.assertTrue(path.is_file())
+        self.assertEqual(len(json.loads(path.read_text())["entries"]),2)
+        calls.clear()
+        def finish(task,data):
+            calls.append(task[:7])
+            if task.startswith("STAGE 3"):
+                return {"narratives":[{"id":pid,"narrative":"A scientific sentence about cosmology. "*12,"depth_note":"The abstract supplies limited methodological details."}]}
+            if task.startswith("STAGE 4"):
+                return {"highlights":[{"text":"A new method for cosmological inference","paper_ids":[pid]}]}
+            self.fail("Repaid for an already validated stage")
+        result=generate(self.root,self.date,"deepseek-flash",finish,checkpoint_path=path)
+        self.assertEqual(calls,["STAGE 3","STAGE 4"])
+        self.assertEqual(result["papers"][0]["id"],pid)
+        self.assertEqual(len(json.loads(path.read_text())["entries"]),4)
+        calls.clear()
+        with self.assertRaises(ProviderFailure):
+            generate(self.root,self.date,"deepseek-v4-pro",ask,checkpoint_path=path)
+        self.assertEqual(calls,["STAGE 1","STAGE 2","STAGE 3"])
+
+    def test_checkpoint_does_not_reuse_invalid_payload(self):
+        from deepseek_digest import Checkpoint, checkpointed_response
+        path=self.root/"stages.json"
+        identity={"model":"deepseek-flash","input":"test"}
+        cp=Checkpoint(path,identity)
+        cp.store(cp.key(SCREEN_TASK,[self.p]),{"screening":[]})
+        calls=[]
+        def ask(task,data):
+            calls.append(task)
+            return {"screening":[{"id":self.p["id"],"include":False,"topic_score":2,"novelty_score":3,"usefulness_score":1,"rationale":"No relevant scientific result."}]}
+        result=checkpointed_response(ask,SCREEN_TASK,[self.p],lambda value:validate_screening([self.p],value),"screen-1",Checkpoint(path,identity))
+        self.assertEqual(len(calls),1)
+        self.assertEqual(result[0]["id"],self.p["id"])
+        self.assertFalse(Checkpoint(path,{"model":"deepseek-v4-pro"}).entries)
