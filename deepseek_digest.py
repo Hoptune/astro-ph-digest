@@ -279,7 +279,7 @@ def select_scope(rows, historical=False):
 
 SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
 RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
-WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. Use at least 40 words, and no more than 50 words above the tier maximum. For featured/high narratives at or above their target minimum, use at least two paragraphs separated by a blank line; below the target minimum, supply a specific depth_note of at least five words. Use dollar-delimited math and correctly escaped JSON backslashes. Return every requested ID exactly once."""
+WRITE_TASK = """STAGE 3 WRITE. Return JSON {"narratives":[{"id":"exact ID","narrative":"connected scientific paragraphs separated by blank lines","depth_note":""}]}. One entry per input. The supplied tier determines the target length. For featured/high-priority papers shorter than target, explain the evidence limitation in depth_note rather than padding. Use only the supplied abstract, preserve scientific precision, no bare math or invented details. Never include the evidence note inside the narrative. Featured target 250–450 words; high 100–180; standard 50–100. Use at least 40 words, and no more than 50 words above the tier maximum. For featured/high narratives at or above their target minimum, use at least two paragraphs separated by a blank line; below the target minimum, supply a specific depth_note of at least five words. Use dollar-delimited math and correctly escaped JSON backslashes. Before returning, check each narrative's word count, paragraph breaks, math delimiters and depth_note against its supplied tier. Always include depth_note, using an empty string only when the target minimum is met or the tier is standard. Return every requested ID exactly once."""
 HIGHLIGHT_TASK = """STAGE 4 HIGHLIGHTS. Return JSON {"highlights":[{"text":"5–15 word focused scientific highlight","paper_ids":["exact selected ID"]}]}. Normally 3–6 highlights, fewer if warranted. Use short topical phrases, not mini abstracts. No IDs in highlight text; no extra commentary."""
 def score_values(d):
     scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
@@ -312,6 +312,61 @@ def stage_chunk(rows,ask,task,data,validate,label,checkpoint=None):
         mid=len(rows)//2
         print(f"{label}: splitting into {mid} and {len(rows)-mid} records",flush=True)
         return stage_chunk(rows[:mid],ask,task,data[:mid],validate,label+"-a",checkpoint)+stage_chunk(rows[mid:],ask,task,data[mid:],validate,label+"-b",checkpoint)
+
+def write_chunk(rows,ask,data,label,checkpoint=None):
+    """Keep validated papers; retry only missing or invalid narratives."""
+    accepted={}
+    pending=[]
+    for p,item in zip(rows,data):
+        k=checkpoint.key(WRITE_TASK,[item]) if checkpoint else None
+        if checkpoint and k in checkpoint.entries:
+            try:
+                accepted[p["id"]]=validate_narratives([p],checkpoint.entries[k])[0]
+                continue
+            except (ValueError,KeyError,TypeError,IndexError,AttributeError):
+                pass
+        pending.append((p,item))
+
+    def save(p,item,result):
+        accepted[p["id"]]=result
+        if checkpoint:
+            checkpoint.store(checkpoint.key(WRITE_TASK,[item]),
+                             checkpoint_payload(WRITE_TASK,[item],[result]))
+
+    if len(pending)>1:
+        try:
+            answer=ask(WRITE_TASK,[item for p,item in pending])
+            entries=exact_entries(answer,"narratives",[p for p,item in pending])
+        except ProviderFailure as e:
+            if not e.retryable:
+                raise
+            entries={}
+        except (ValueError,KeyError,TypeError,IndexError,AttributeError):
+            entries={}
+        failed=[]
+        for p,item in pending:
+            try:
+                result=validate_narratives([p],{"narratives":[entries.get(p["id"],{"id":p["id"]})]})[0]
+            except EditorialValidation as e:
+                print(f"{label}: {e.code}; paper {p['id']}; repairing individually",flush=True)
+                failed.append((p,item,e.code))
+            else:
+                save(p,item,result)
+        pending=[(p,item) for p,item,code in failed]
+        hints={p["id"]:code for p,item,code in failed}
+    else:
+        hints={}
+    for p,item in pending:
+        code=hints.get(p["id"])
+        def repair(task,items):
+            if code:
+                task+="\nINITIAL VALIDATION REPAIR: "+code+". "+REPAIR_HINTS[code]
+            return ask(task,items)
+        result=validated_response(repair,WRITE_TASK,[item],
+                                  lambda value:validate_narratives([p],value),
+                                  label+"-"+p["id"])[0]
+        save(p,item,result)
+    return [accepted[p["id"]] for p in rows]
 
 def global_rank(rows,answer):
     decisions=exact_entries(answer,"decisions",rows)
@@ -390,7 +445,7 @@ def generate(root,date,model,ask,checkpoint_path=None):
     for start in range(0,len(ranked),3):
         chunk=ranked[start:start+3]
         data=[{k:p[k] for k in ("id","title","abstract","section","topics","score","editorial_tier")} for p in chunk]
-        selected.extend(stage_chunk(chunk,ask,WRITE_TASK,data,validate_narratives,f"write-{start+1}-{start+len(chunk)}",checkpoint))
+        selected.extend(write_chunk(chunk,ask,data,f"write-{start+1}-{start+len(chunk)}",checkpoint))
         print(f"Written {min(start+3,len(ranked))}/{len(ranked)} narratives",flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
