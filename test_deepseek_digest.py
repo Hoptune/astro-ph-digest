@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS
+from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -59,3 +59,35 @@ class AlternativeTest(unittest.TestCase):
         (self.base/"manifest.json").write_text(json.dumps(self.m))
         with self.assertRaises(ValueError):
             load_batch(self.root,self.date)
+
+    def test_schema_retry_recovers(self):
+        calls=[]
+        def ask(task,data):
+            calls.append(data)
+            return {"decisions":[]} if len(calls)==1 else {"decisions":[{"id":self.p["id"],"include":False}]}
+        self.assertEqual(screen_chunk([self.p],ask,0),[])
+        self.assertEqual(len(calls),2)
+
+    def test_split_invalid_batch_preserves_all_ids(self):
+        second={**self.p,"id":"2611.12346"}
+        calls=[]
+        def ask(task,data):
+            calls.append([p["id"] for p in data])
+            if len(data)>1:
+                return {"decisions":[]}
+            return {"decisions":[{"id":data[0]["id"],"include":False}]}
+        self.assertEqual(screen_chunk([self.p,second],ask,60),[])
+        self.assertEqual(calls,[[self.p["id"],second["id"]]]*3+[[self.p["id"]],[second["id"]]])
+
+    def test_nonretryable_api_failure_not_split(self):
+        calls=[]
+        def ask(task,data):
+            calls.append(data)
+            raise ProviderFailure("http-402")
+        with self.assertRaisesRegex(ProviderFailure,"records-61-62:http-402"):
+            screen_chunk([self.p,{**self.p,"id":"2611.12346"}],ask,60)
+        self.assertEqual(len(calls),1)
+
+    def test_invalid_single_record_fails_closed(self):
+        with self.assertRaisesRegex(ProviderFailure,"records-61-61:schema-validation"):
+            screen_chunk([self.p],lambda task,data:{"decisions":[]},60)
