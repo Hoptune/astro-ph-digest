@@ -5,6 +5,9 @@ on:
     paths:
       - deepseek_digest.py
       - test_deepseek_digest.py
+      - recover_arxiv_date.py
+      - test_recover_arxiv_date.py
+      - collect_arxiv.py
       - .github/workflows/test-deepseek.yml
   workflow_dispatch:
 permissions:
@@ -17,4 +20,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest -v test_deepseek_digest.py
+      - run: python -m pip install 'beautifulsoup4>=4.12,<5'
+      - run: python -m unittest -v test_deepseek_digest.py test_recover_arxiv_date.py
