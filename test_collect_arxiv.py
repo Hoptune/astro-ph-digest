@@ -1,0 +1,43 @@
+import unittest
+from collect_arxiv import parse_listing, NOW
+
+def row(pid, abstract=True):
+    return f'''<dt><a href="/abs/{pid}">arXiv:{pid}</a></dt>
+    <dd><div class="list-title">Title: Example {pid}</div>
+    <div class="list-authors"><a>Example Author</a></div>
+    <div class="list-subjects">Subjects: Cosmology (astro-ph.CO)</div>
+    {'<p class="mathjax">An official abstract.</p>' if abstract else ''}
+    </dd>'''
+
+def page(body):
+    return ("<html><body><h3>Showing new listings for "+NOW.strftime("%A, %d %B %Y")+"</h3>"+body+"</body></html>").encode()
+
+def parse(body, parser="html.parser"):
+    return parse_listing("astro-ph","https://arxiv.org/list/astro-ph/new",page(body),None,parser)[1]
+
+class ListingRegressionTests(unittest.TestCase):
+    def test_split_sections_and_heading_levels(self):
+        body=('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+row("2611.00001")+'</dl>'
+              '<h4>Cosmology</h4><dl>'+row("2611.00002")+'</dl>'
+              '<h2>Cross-lists (showing 1 of 1 entries)</h2><dl>'+row("2611.00003")+'</dl>'
+              '<h3>Replacements (showing 1 of 1 entries)</h3><dl>'+row("2611.00004v2",False)+'</dl>')
+        for parser in ("html.parser","lxml","html5lib"):
+            with self.subTest(parser=parser):
+                rows=parse(body,parser)
+                self.assertEqual([p["kind"] for p in rows],["new","new","cross-list","replacement"])
+                self.assertEqual(rows[-1]["abstract"],"")
+    def test_incomplete_count_fails(self):
+        with self.assertRaises(ValueError):
+            parse('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+row("2611.00001")+'</dl>')
+    def test_truncated_listing_fails(self):
+        with self.assertRaises(ValueError):
+            parse('<h3>New submissions (showing 1 of 2 entries)</h3><dl>'+row("2611.00001")+'</dl>')
+    def test_duplicate_ids_fail(self):
+        with self.assertRaises(ValueError):
+            parse('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+row("2611.00001")+row("2611.00001")+'</dl>')
+    def test_zero_section(self):
+        rows=parse('<h3>New submissions (showing 0 of 0 entries)</h3><h3>Cross-lists (showing 1 of 1 entries)</h3><dl>'+row("2611.00001")+'</dl>')
+        self.assertEqual(rows[0]["kind"],"cross-list")
+
+if __name__=="__main__":
+    unittest.main()
