@@ -8,6 +8,8 @@ on:
       - recover_arxiv_date.py
       - test_recover_arxiv_date.py
       - collect_arxiv.py
+      - PROJECT_SPEC.md
+      - archive_deepseek.py
       - .github/workflows/test-deepseek.yml
   workflow_dispatch:
 permissions:
