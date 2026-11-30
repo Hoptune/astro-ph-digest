@@ -35,6 +35,9 @@ class ListingRegressionTests(unittest.TestCase):
     def test_duplicate_ids_fail(self):
         with self.assertRaises(ValueError):
             parse('<h3>New submissions (showing 2 of 2 entries)</h3><dl>'+row("2611.00001")+row("2611.00001")+'</dl>')
+    def test_alternate_official_headings(self):
+        rows=parse('<h3>New submissions (showing 1 of 1 entries)</h3><dl>'+row("2611.00001")+'</dl><h3>Cross submissions (showing 1 of 1 entries)</h3><dl>'+row("2611.00002")+'</dl><h3>Replacement submissions (showing 1 of 1 entries)</h3><dl>'+row("2611.00003v2")+'</dl>')
+        self.assertEqual([r["kind"] for r in rows],["new","cross-list","replacement"])
     def test_zero_section(self):
         rows=parse('<h3>New submissions (showing 0 of 0 entries)</h3><h3>Cross-lists (showing 1 of 1 entries)</h3><dl>'+row("2611.00001")+'</dl>')
         self.assertEqual(rows[0]["kind"],"cross-list")
