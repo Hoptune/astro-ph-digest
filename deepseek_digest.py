@@ -26,7 +26,13 @@ def load_batch(root, date):
     require(date <= datetime.date.today().isoformat(), "Future announcement date")
     base = root / "ingest" / date
     m = json.loads((base / "manifest.json").read_text())
-    require(m["date"] == date and m["source_policy"] == "official arXiv only" and m["complete_astro_ph"] is True, "Unverified announcement manifest")
+    require(m["date"] == date and m["source_policy"] == "official arXiv only", "Unverified announcement manifest")
+    historical = m.get("coverage_mode") == "historical-recent"
+    if historical:
+        require(m.get("complete_recent_astro_ph") is True and m.get("complete_astro_ph") is False and isinstance(m.get("coverage_limitation"),str) and m["coverage_limitation"].strip(), "Unverified historical recovery")
+        require(all(x.get("date")==date and x.get("listing_type")=="recent" for x in m["listings"]), "Historical listing date mismatch")
+    else:
+        require(m.get("complete_astro_ph") is True, "Incomplete archived announcement")
     require(CATEGORIES <= {x["category"] for x in m["listings"] if x["url"].startswith("https://arxiv.org/list/")}, "Incomplete astro-ph category coverage")
     rows = []
     files = m["files"]
@@ -111,7 +117,9 @@ def generate(root,date,model,ask):
         print(f"Screened {min(start+12,len(rows))}/{len(rows)} records",flush=True)
     selected.sort(key=lambda p:-p["score"])
     highlights=validate_highlights(ask('Return JSON {"highlights":[{"text":"concise scientific highlight","paper_ids":["exact selected ID"]}]}. 3–6 highlights where warranted, with one or multiple directly relevant IDs each. No extra commentary.',[{k:p[k] for k in ("id","title","narrative","score")} for p in selected]),selected) if selected else []
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/new","provider":"deepseek","model":model,"alternative":True,"coverage":{"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"method":"Verified archived official abstracts; every record screened. No full-text review."},"summary":f"{len(rows)} unique records screened; {len(selected)} relevant papers selected.","highlights":highlights,"ranking_method":"DeepSeek editorial scores; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
+    historical=m.get("coverage_mode")=="historical-recent"
+    limitation=m.get("coverage_limitation","") if historical else ""
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"neighbor_limitations":m.get("neighbor_limitations",{}),"method":("Verified dated recent-list records; every recovered record screened. "+limitation if historical else "Verified archived official abstracts; every record screened. No full-text review.")},"summary":f"{len(rows)} unique records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"DeepSeek editorial scores; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:3]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()
