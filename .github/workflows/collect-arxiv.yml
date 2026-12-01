@@ -10,9 +10,7 @@ on:
       - test_store_ingest.py
       - .github/workflows/collect-arxiv.yml
   schedule:
-    - cron: '40 0 * * 1-5'
-    - cron: '10 1 * * 1-5'
-    - cron: '20 1 * * 1-5'
+    - cron: '*/10 * * * *'
 permissions:
   contents: write
 concurrency:
@@ -29,11 +27,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Load latest verified ingestion pointer
+        run: |
+          git fetch origin refs/heads/arxiv-ingest
+          git show FETCH_HEAD:ingest/latest.json > "$RUNNER_TEMP/arxiv-latest.json"
       - name: Read project specification and collect
+        id: collect
+        env:
+          ARXIV_PREVIOUS_MANIFEST: ${{ runner.temp }}/arxiv-latest.json
         run: |
           test -s PROJECT_SPEC.md
           python -m pip install 'beautifulsoup4>=4.12,<5' 'lxml>=5,<7' 'html5lib>=1.1,<2'
           python -m unittest -v test_collect_arxiv.py test_store_ingest.py
           python collect_arxiv.py
       - name: Store verified official metadata in isolated worktree
+        if: steps.collect.outputs.updated == 'true'
         run: python store_ingest.py

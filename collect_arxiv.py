@@ -2,6 +2,7 @@
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import time
 import urllib.request
@@ -145,18 +146,35 @@ def official_abstract(pid):
     comments=clean(soup.select_one("td.comments, .tablecell.comments"), "Comments:")
     return {"title":title,"authors":[a for a in authors if a],"abstract":abstract,"subjects":subjects,"arxiv_comments":comments}
 
+def workflow_output(updated):
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with open(output, "a", encoding="utf-8") as stream:
+            stream.write("updated=" + ("true" if updated else "false") + "\n")
+
+
 def main():
-    groups, dates = {}, {}
-    for i, cat in enumerate(CATEGORIES):
-        if i:
-            time.sleep(3)
+    previous_path = os.environ.get("ARXIV_PREVIOUS_MANIFEST")
+    first_date, first_rows, first_info = fetch(CATEGORIES[0])
+    if previous_path:
+        previous = json.loads(Path(previous_path).read_text(encoding="utf-8"))
+        previous_day = dt.date.fromisoformat(previous["date"]).isoformat()
+        if previous.get("source_policy") != "official arXiv only" or previous.get("complete_astro_ph") is not True:
+            raise ValueError("Previous ingestion pointer is not a verified official manifest")
+        if first_date <= previous_day:
+            print(f"No newer official announcement: current={first_date}, latest verified={previous_day}.", flush=True)
+            workflow_output(False)
+            return False
+    groups = {CATEGORIES[0]: (first_rows, first_info)}
+    dates = {CATEGORIES[0]: first_date}
+    for cat in CATEGORIES[1:]:
+        time.sleep(3)
         date, rows, info = fetch(cat)
         dates[cat] = date
         groups[cat] = (rows, info)
-    day = dates["astro-ph"]
+    day = dates[CATEGORIES[0]]
     if any(dates[c] != day for c in CATEGORIES):
         raise ValueError(f"Inconsistent official astrophysics dates: {dates}")
-    # Preserve category membership and submission type; don't collapse versions.
     unique = {}
     for cat, (rows, info) in groups.items():
         for p in rows:
@@ -170,7 +188,6 @@ def main():
             unique[k]["listings"].append({"category":cat,"kind":p["kind"]})
     if not unique:
         raise ValueError("No papers parsed; cannot establish completeness")
-    # Recover missing metadata from individual official pages, once per ID.
     for pid,p in unique.items():
         fields=("title","authors","abstract","subjects")
         if not all(p.get(k) for k in fields):
@@ -201,7 +218,10 @@ def main():
                 "collection_scope":"astro-ph-only","complete_astro_ph":True}
     (dest/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
     (ROOT/"latest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+    workflow_output(True)
     print(json.dumps(manifest,indent=2))
+    return True
+
 
 if __name__=="__main__":
     main()
