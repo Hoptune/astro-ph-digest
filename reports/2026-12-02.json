@@ -983,8 +983,8 @@
       "author_score": 5,
       "embedding_score": null,
       "score": 7.8,
-      "summary": "Combining DESI DR1 spectra of foreground galaxies with Euclid DR1 imaging, this study identifies eight high-confidence strongly lensed Ly$\\alpha$ emitter candidates from 45 systems with usable imaging, at source redshifts $z=2.08$--2.72. Five are absent from the Euclid strong-lens catalogs examined. The work demonstrates the value of combining wide-area imaging with spectroscopic background-emission searches to find lensed emission-line galaxies. These systems can provide magnified views of compact star-forming regions and Ly$\\alpha$ escape, while follow-up is needed to confirm the lens models and source properties. This result merits follow-up with larger samples and realistic survey-level validation.",
-      "narrative": "Combining DESI DR1 spectra of foreground galaxies with Euclid DR1 imaging, this study identifies eight high-confidence strongly lensed Ly$\\alpha$ emitter candidates from 45 systems with usable imaging, at source redshifts $z=2.08$--2.72. Five are absent from the Euclid strong-lens catalogs examined. The work demonstrates the value of combining wide-area imaging with spectroscopic background-emission searches to find lensed emission-line galaxies. These systems can provide magnified views of compact star-forming regions and Ly$\\alpha$ escape, while follow-up is needed to confirm the lens models and source properties. This result merits follow-up with larger samples and realistic survey-level validation.",
+      "summary": "Combining DESI DR1 spectra of foreground galaxies with Euclid DR1 imaging, this study identifies eight high-confidence strongly lensed Ly$\\alpha$ emitter candidates from 45 systems with usable imaging, at source redshifts $z=2.08$--2.72. Five are absent from the Euclid strong-lens catalogs examined. The work demonstrates the value of combining wide-area imaging with spectroscopic background-emission searches to find lensed emission-line galaxies. These systems can provide magnified views of compact star-forming regions and Ly$\\alpha$ escape, while follow-up is needed to confirm the lens models and source properties. This result merits follow-up with larger samples and realistic survey-level validation. Follow-up spectroscopy and higher-resolution imaging will be needed to establish lens configurations and measure source properties robustly.",
+      "narrative": "Combining DESI DR1 spectra of foreground galaxies with Euclid DR1 imaging, this study identifies eight high-confidence strongly lensed Ly$\\alpha$ emitter candidates from 45 systems with usable imaging, at source redshifts $z=2.08$--2.72. Five are absent from the Euclid strong-lens catalogs examined. The work demonstrates the value of combining wide-area imaging with spectroscopic background-emission searches to find lensed emission-line galaxies. These systems can provide magnified views of compact star-forming regions and Ly$\\alpha$ escape, while follow-up is needed to confirm the lens models and source properties. This result merits follow-up with larger samples and realistic survey-level validation. Follow-up spectroscopy and higher-resolution imaging will be needed to establish lens configurations and measure source properties robustly.",
       "evidence_level": "Abstract-only; full text not independently reviewed.",
       "review_depth": "Abstract only",
       "full_text_source": null,
@@ -1470,8 +1470,8 @@
       "author_score": 5,
       "embedding_score": null,
       "score": 7.15,
-      "summary": "The authors inspect radio images of 44 Galactic supernova remnants and classify a subset as having point-symmetric or elongated ejecta morphologies. They argue that many core-collapse remnants may have been shaped by multiple pairs of jets, consistent with the jittering-jet explosion mechanism. Three systems show robust point symmetry, eight are possible cases, and seven have elongated structures interpreted as projected barrel-shaped ejecta. The conclusion that jet-driven shaping is the primary core-collapse mechanism is stronger than the morphology alone can establish, because many remnants are confused or distorted by the ISM and the sample is selected from existing radio images. It is nevertheless a useful observational inventory for testing explosion geometries.",
-      "narrative": "The authors inspect radio images of 44 Galactic supernova remnants and classify a subset as having point-symmetric or elongated ejecta morphologies. They argue that many core-collapse remnants may have been shaped by multiple pairs of jets, consistent with the jittering-jet explosion mechanism. Three systems show robust point symmetry, eight are possible cases, and seven have elongated structures interpreted as projected barrel-shaped ejecta. The conclusion that jet-driven shaping is the primary core-collapse mechanism is stronger than the morphology alone can establish, because many remnants are confused or distorted by the ISM and the sample is selected from existing radio images. It is nevertheless a useful observational inventory for testing explosion geometries.",
+      "summary": "From radio images of 44 Galactic supernova remnants, the authors classify three as robustly point-symmetric, eight as possible, and seven as elongated. They argue that multiple jet pairs may shape many core-collapse remnants, consistent with the jittering-jet mechanism. However, the claim that this is the primary explosion mechanism is stronger than morphology alone can establish: many remnants are confused or distorted by the ISM, and the sample is selected from existing images. The catalog is a useful observational test set for explosion geometries.",
+      "narrative": "From radio images of 44 Galactic supernova remnants, the authors classify three as robustly point-symmetric, eight as possible, and seven as elongated. They argue that multiple jet pairs may shape many core-collapse remnants, consistent with the jittering-jet mechanism. However, the claim that this is the primary explosion mechanism is stronger than morphology alone can establish: many remnants are confused or distorted by the ISM, and the sample is selected from existing images. The catalog is a useful observational test set for explosion geometries.",
       "evidence_level": "Abstract-only; full text not independently reviewed.",
       "review_depth": "Abstract only",
       "full_text_source": null,
@@ -1608,8 +1608,8 @@
       "author_score": 5,
       "embedding_score": null,
       "score": 7.1,
-      "summary": "Using Gaia DR3 multi-epoch photometry for diskless stars in young clusters and star-forming regions, this study measures how photometric variability changes from pre-main-sequence ages to several Gyr. Variability is strongest for roughly G2--M3 stars and declines with age, while early-type stars above the Kraft break show much lower variability and later M dwarfs have a shallower decline. A Bayesian forward model separates intrinsic variability from instrumental contributions. The work provides a population-level view of magnetic activity evolution and shows that variability can help identify disk-bearing accretors, with recall up to 84% for Class II objects. It is a useful empirical constraint on stellar activity across mass and age, though it is not a direct abundance or nucleosynthesis study.",
-      "narrative": "Using Gaia DR3 multi-epoch photometry for diskless stars in young clusters and star-forming regions, this study measures how photometric variability changes from pre-main-sequence ages to several Gyr. Variability is strongest for roughly G2--M3 stars and declines with age, while early-type stars above the Kraft break show much lower variability and later M dwarfs have a shallower decline. A Bayesian forward model separates intrinsic variability from instrumental contributions. The work provides a population-level view of magnetic activity evolution and shows that variability can help identify disk-bearing accretors, with recall up to 84% for Class II objects. It is a useful empirical constraint on stellar activity across mass and age, though it is not a direct abundance or nucleosynthesis study.",
+      "summary": "Using Gaia DR3 multi-epoch photometry for diskless stars in young clusters, the authors trace variability from pre-main-sequence ages to several Gyr. Variability is strongest for G2--M3 stars and declines with age; early-type stars above the Kraft break show low variability, while later M dwarfs decline more slowly. A Bayesian forward model separates intrinsic and instrumental contributions. The analysis also identifies disk-bearing accretors with up to 84% Class II recall, providing a population-level probe of stellar magnetic activity.",
+      "narrative": "Using Gaia DR3 multi-epoch photometry for diskless stars in young clusters, the authors trace variability from pre-main-sequence ages to several Gyr. Variability is strongest for G2--M3 stars and declines with age; early-type stars above the Kraft break show low variability, while later M dwarfs decline more slowly. A Bayesian forward model separates intrinsic and instrumental contributions. The analysis also identifies disk-bearing accretors with up to 84% Class II recall, providing a population-level probe of stellar magnetic activity.",
       "evidence_level": "Abstract-only; full text not independently reviewed.",
       "review_depth": "Abstract only",
       "full_text_source": null,
@@ -1855,15 +1855,15 @@
         },
         "high": {
           "count": 24,
-          "min": 94,
+          "min": 100,
           "median": 125,
           "max": 174
         },
         "standard": {
           "count": 18,
-          "min": 83,
-          "median": 94,
-          "max": 118
+          "min": 77,
+          "median": 90,
+          "max": 97
         }
       },
       "heuristic_math_checks": "Not measured",
