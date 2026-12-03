@@ -84,9 +84,15 @@ class ListingRegressionTests(unittest.TestCase):
             calls.append(cat)
             p={"id":"2611.00001","title":"Example","authors":["A. Author"],"abstract":"An abstract.","subjects":"astro-ph.CO","kind":"new","listing":cat,"source":"https://arxiv.org/abs/2611.00001"}
             return NOW.date().isoformat(),[p],{"category":cat,"count":1}
-        with tempfile.TemporaryDirectory() as tmp, patch.object(collect_arxiv,"ROOT",Path(tmp)), patch.object(collect_arxiv,"fetch",side_effect=fetch), patch.object(collect_arxiv.time,"sleep"):
-            collect_arxiv.main()
-            manifest=json.loads((Path(tmp)/"latest.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            previous=Path(tmp)/"previous.json"
+            previous.write_text(json.dumps({"date":"2000-01-01","source_policy":"official arXiv only","complete_astro_ph":True}))
+            output=Path(tmp)/"output.txt"
+            with patch.object(collect_arxiv,"ROOT",Path(tmp)/"ingest"), patch.object(collect_arxiv,"fetch",side_effect=fetch), patch.object(collect_arxiv.time,"sleep"), patch.dict(os.environ,{"ARXIV_PREVIOUS_MANIFEST":str(previous),"GITHUB_OUTPUT":str(output)}):
+                result=collect_arxiv.main()
+            self.assertTrue(result)
+            self.assertEqual(output.read_text(),"updated=true\n")
+            manifest=json.loads((Path(tmp)/"ingest"/"latest.json").read_text())
             self.assertEqual(manifest["paper_count"],1)
             self.assertEqual(manifest["collection_scope"],"astro-ph-only")
         self.assertEqual(calls,list(collect_arxiv.CATEGORIES))
