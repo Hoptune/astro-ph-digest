@@ -5,7 +5,8 @@ const API = "https://api.github.com";
 const MONTHS = {Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
 
 export function parseAnnouncementDate(html) {
-  const match = html.match(/Showing new listings for\s+([A-Za-z]+,\s+\d{1,2}\s+[A-Za-z]+\s+\d{4})/i);
+  const visibleText = html.replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ");
+  const match = visibleText.match(/Showing new listings for\s+([A-Za-z]+,\s+\d{1,2}\s+[A-Za-z]+\s+\d{4})/i);
   if (!match) throw new Error("Official aggregate listing has no recognizable announcement date");
   const date = match[1].match(/^[A-Za-z]+,\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   if (!date || !MONTHS[date[2].slice(0,3)]) throw new Error("Unrecognized official announcement date");
