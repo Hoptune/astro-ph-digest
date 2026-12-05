@@ -5,7 +5,13 @@ A daily research literature portal for cosmology, galaxies, stellar evolution an
 ## Deployment
 Enable GitHub Pages in Settings → Pages → Deploy from a branch → main → / (root). The repository is public; never commit credentials, private feedback or personal preference profiles. GitHub Pages may inherit the user site's custom domain; for independent hosting, deploy this static repository to another host instead. Link the verified live URL from the personal site.
 
-## Automatic ingestion trigger\n\nThe GitHub Actions collector is event-triggered, not cron-scheduled. A lightweight Cloudflare Worker checks the official arXiv aggregate announcement listing every 10 minutes and sends a GitHub `repository_dispatch` event only when the announcement date is newer than the verified ingestion pointer. The collector independently re-fetches and validates all seven official listings before storing anything. Manual collection remains available through Actions → Collect official arXiv announcements → Run workflow.\n\nDeploy the monitor from `wrangler.toml` with `npx wrangler deploy`. Configure the Worker secrets `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` for a dedicated GitHub App installed only on this repository with Contents read/write permission. Never commit credentials or paste private keys into chat. See [monitor/README.md](monitor/README.md) for setup and verification. Until the Worker is deployed and its secrets are configured, automatic event triggering is not live; manual dispatch remains the fallback.\n\n## Publication contract
+## Automatic ingestion trigger
+
+The GitHub Actions collector is event-triggered, not cron-scheduled. A lightweight Cloudflare Worker checks the official arXiv aggregate announcement listing every 10 minutes and sends a GitHub `repository_dispatch` event only when the announcement date is newer than the verified ingestion pointer. The collector independently re-fetches and validates all seven official listings before storing anything. Manual collection remains available through Actions → Collect official arXiv announcements → Run workflow.
+
+Deploy the monitor from `wrangler.toml` with `npx wrangler deploy`. Configure the Worker secrets `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` for a dedicated GitHub App installed only on this repository with Contents read/write permission. Never commit credentials or paste private keys into chat. See [monitor/README.md](monitor/README.md) for setup and verification. Until the Worker is deployed and its secrets are configured, automatic event triggering is not live; manual dispatch remains the fallback.
+
+## Publication contract
 The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement date), then updates `reports/index.json` with unique dates. Commit a report before indexing it. Preserve previous dates and reports. JSON schema example (placeholders only):
 ```json
 {
