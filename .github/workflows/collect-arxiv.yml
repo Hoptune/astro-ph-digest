@@ -1,6 +1,8 @@
 name: Collect official arXiv announcements
 on:
   workflow_dispatch:
+  repository_dispatch:
+    types: [arxiv-announcement]
   push:
     branches: [main]
     paths:
@@ -9,8 +11,6 @@ on:
       - store_ingest.py
       - test_store_ingest.py
       - .github/workflows/collect-arxiv.yml
-  schedule:
-    - cron: '*/10 * * * *'
 permissions:
   contents: write
 concurrency:
