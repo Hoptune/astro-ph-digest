@@ -5,9 +5,9 @@ const API = "https://api.github.com";
 const MONTHS = {Jan:"01",Feb:"02",Mar:"03",Apr:"04",May:"05",Jun:"06",Jul:"07",Aug:"08",Sep:"09",Oct:"10",Nov:"11",Dec:"12"};
 
 export function parseAnnouncementDate(html) {
-  const match = html.match(/Showing new listings for\\s+([A-Za-z]+,\\s+\\d{1,2}\\s+[A-Za-z]+\\s+\\d{4})/i);
+  const match = html.match(/Showing new listings for\s+([A-Za-z]+,\s+\d{1,2}\s+[A-Za-z]+\s+\d{4})/i);
   if (!match) throw new Error("Official aggregate listing has no recognizable announcement date");
-  const date = match[1].match(/^[A-Za-z]+,\\s+(\\d{1,2})\\s+([A-Za-z]+)\\s+(\\d{4})$/);
+  const date = match[1].match(/^[A-Za-z]+,\s+(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/);
   if (!date || !MONTHS[date[2].slice(0,3)]) throw new Error("Unrecognized official announcement date");
   return `${date[3]}-${MONTHS[date[2].slice(0,3)]}-${date[1].padStart(2,"0")}`;
 }
@@ -17,7 +17,7 @@ export function shouldDispatch(announcedDate, latestDate) {
 }
 
 function dayNumber(iso) {
-  const m = iso.match(/^(\\d{4})-(\\d{2})-(\\d{2})$/);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!m) throw new Error("Invalid ISO announcement date");
   return Date.UTC(Number(m[1]), Number(m[2])-1, Number(m[3])) / 86400000;
 }
@@ -25,7 +25,7 @@ function dayNumber(iso) {
 function b64url(bytes) {
   let binary = "";
   for (const b of new Uint8Array(bytes)) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");
+  return btoa(binary).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
 }
 
 function encodeJson(value) {
@@ -37,7 +37,7 @@ async function appJwt(env) {
   const header = encodeJson({alg:"RS256",typ:"JWT"});
   const payload = encodeJson({iat:now-60,exp:now+540,iss:String(env.GITHUB_APP_ID)});
   const unsigned = header + "." + payload;
-  const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/-----[^-]+-----/g,"").replace(/\\s/g,"");
+  const pem = env.GITHUB_APP_PRIVATE_KEY.replace(/-----[^-]+-----/g,"").replace(/\s/g,"");
   const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8",der,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
   const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
