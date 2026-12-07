@@ -1,0 +1,5 @@
+{
+  "requested_at_utc": "2026-12-07T13:28:20.658Z",
+  "trigger": "scheduled-chatgpt-ingestion",
+  "purpose": "Test the ChatGPT-to-GitHub Actions ingestion trigger."
+}
