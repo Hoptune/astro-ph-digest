@@ -1,0 +1,175 @@
+{
+  "date": "2026-12-07",
+  "retrieved_at_utc": "2026-12-07T12:39:15.447354+00:00",
+  "source_policy": "official arXiv only",
+  "paper_count": 162,
+  "files": [
+    "ingest/2026-12-07/papers-01.jsonl",
+    "ingest/2026-12-07/papers-02.jsonl",
+    "ingest/2026-12-07/papers-03.jsonl",
+    "ingest/2026-12-07/papers-04.jsonl",
+    "ingest/2026-12-07/papers-05.jsonl",
+    "ingest/2026-12-07/papers-06.jsonl",
+    "ingest/2026-12-07/papers-07.jsonl",
+    "ingest/2026-12-07/papers-08.jsonl",
+    "ingest/2026-12-07/papers-09.jsonl"
+  ],
+  "listings": [
+    {
+      "category": "astro-ph",
+      "url": "https://arxiv.org/list/astro-ph/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:15 GMT",
+      "sha256": "15b50456727a6415d5d48eb6361e26bdaa9407d7419f2a07900cc7b68f1bc02f",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 87
+        },
+        {
+          "kind": "cross-list",
+          "count": 21
+        },
+        {
+          "kind": "replacement",
+          "count": 53
+        }
+      ],
+      "count": 161,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.CO",
+      "url": "https://arxiv.org/list/astro-ph.CO/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:19 GMT",
+      "sha256": "eabaa6e653b7bce0dcba8729b48a5355a6eeafd27ad6beef0604a9bb45026cfc",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 15
+        },
+        {
+          "kind": "cross-list",
+          "count": 15
+        },
+        {
+          "kind": "replacement",
+          "count": 19
+        }
+      ],
+      "count": 49,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.GA",
+      "url": "https://arxiv.org/list/astro-ph.GA/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:22 GMT",
+      "sha256": "13568cefcd58df44c7426a010a1143beda8d468a8c79f279b14b4b7ab0a64f1c",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 21
+        },
+        {
+          "kind": "cross-list",
+          "count": 11
+        },
+        {
+          "kind": "replacement",
+          "count": 17
+        }
+      ],
+      "count": 49,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.SR",
+      "url": "https://arxiv.org/list/astro-ph.SR/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:25 GMT",
+      "sha256": "d6cc1d0190fb7bbe9967f7adf32567f0508478169e86e29e4a0dc7197f232bfb",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 15
+        },
+        {
+          "kind": "cross-list",
+          "count": 8
+        },
+        {
+          "kind": "replacement",
+          "count": 3
+        }
+      ],
+      "count": 26,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.HE",
+      "url": "https://arxiv.org/list/astro-ph.HE/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:28 GMT",
+      "sha256": "5927d25de65d09f271362c6f0704f1958d93e4bf6f6747009a4649cd3eaa9615",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 13
+        },
+        {
+          "kind": "cross-list",
+          "count": 16
+        },
+        {
+          "kind": "replacement",
+          "count": 16
+        }
+      ],
+      "count": 45,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.EP",
+      "url": "https://arxiv.org/list/astro-ph.EP/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:31 GMT",
+      "sha256": "93a89759fd68814bcfb997398004616972bc69d48b6f879da4c77ade4c6a4328",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 15
+        },
+        {
+          "kind": "cross-list",
+          "count": 7
+        },
+        {
+          "kind": "replacement",
+          "count": 5
+        }
+      ],
+      "count": 27,
+      "parser": "html.parser"
+    },
+    {
+      "category": "astro-ph.IM",
+      "url": "https://arxiv.org/list/astro-ph.IM/new?skip=0&show=2000",
+      "http_date": "Mon, 07 Dec 2026 12:39:35 GMT",
+      "sha256": "8c403f235c30c7a4eb3a82606298d0b1199335ec503f7af6e9ab898efe307f0a",
+      "sections": [
+        {
+          "kind": "new",
+          "count": 8
+        },
+        {
+          "kind": "cross-list",
+          "count": 10
+        },
+        {
+          "kind": "replacement",
+          "count": 10
+        }
+      ],
+      "count": 28,
+      "parser": "html.parser"
+    }
+  ],
+  "collection_scope": "astro-ph-only",
+  "complete_astro_ph": true
+}
