@@ -7,12 +7,14 @@ Enable GitHub Pages in Settings → Pages → Deploy from a branch → main → 
 
 ## Automatic ingestion trigger
 
-The GitHub Actions collector is event-triggered, not cron-scheduled. A lightweight Cloudflare Worker checks the official arXiv aggregate announcement listing every 10 minutes and sends a GitHub `repository_dispatch` event only when the announcement date is newer than the verified ingestion pointer. The collector independently re-fetches and validates all seven official listings before storing anything. Manual collection remains available through Actions → Collect official arXiv announcements → Run workflow.
+The active weekday ChatGPT scheduled task (10:00 Asia/Singapore) triggers the GitHub Actions collector by updating `gpt-ingestion-trigger.json` on `main` through the GitHub Contents API. The collector workflow has a push path filter for that file, then independently fetches and validates all seven official arXiv listings before writing a fully verified archive to `arxiv-ingest`. The task verifies the matching Actions run and reads back the pointer, dated manifest and chunks. It does not independently crawl arXiv and does not generate or publish a digest.
 
-Deploy the monitor from `wrangler.toml` with `npx wrangler deploy`. Configure the Worker secrets `GITHUB_APP_ID`, `GITHUB_INSTALLATION_ID`, and `GITHUB_APP_PRIVATE_KEY` for a dedicated GitHub App installed only on this repository with Contents read/write permission. Never commit credentials or paste private keys into chat. See [monitor/README.md](monitor/README.md) for setup and verification. Until the Worker is deployed and its secrets are configured, automatic event triggering is not live; manual dispatch remains the fallback.
+An optional Cloudflare Worker monitor is also documented in [monitor/README.md](monitor/README.md) and §64 of PROJECT_SPEC.md; it is an alternative event trigger, not a prerequisite for the ChatGPT scheduled trigger. Never commit credentials or paste private keys into chat. Manual collection remains available through Actions → Collect official arXiv announcements → Run workflow.
+
+**Important:** ingestion and website publication are separate. The scheduled task never writes `reports/YYYY-MM-DD.json` or `reports/index.json`. Digest generation and publication are manual and require an explicit owner request. Follow §§6, 57 and 65 of PROJECT_SPEC.md for the mandatory workflow.
 
 ## Publication contract
-The scheduled digest writes `reports/YYYY-MM-DD.json` (actual arXiv announcement date), then updates `reports/index.json` with unique dates. Commit a report before indexing it. Preserve previous dates and reports. JSON schema example (placeholders only):
+Digest publication is manual and requires an explicit owner request for one or more verified announcement dates. The scheduled ChatGPT task only triggers/verifies official ingestion; it never generates a report or edits the public report archive. For an approved manual publication, write `reports/YYYY-MM-DD.json` (actual verified arXiv announcement date) first, read it back and validate it, then update `reports/index.json` with that unique date using the latest file SHA. Preserve all previous dates and reports. After both commits, verify the matching GitHub Pages deployment and confirm the date/report is visible on the live portal; a successful GitHub write alone is not live publication. See PROJECT_SPEC.md §§6, 57 and 65 for the full mandatory runbook. JSON schema example (placeholders only):
 ```json
 {
   "date": "YYYY-MM-DD",
