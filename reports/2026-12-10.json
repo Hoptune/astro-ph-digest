@@ -1,0 +1,1451 @@
+{
+  "date": "2026-12-10",
+  "summary": "Screened all 94 aggregate astro-ph new submissions and cross-lists from the verified 157-record archive; selected 9 papers spanning weak-lensing theory, AGN/galaxy–halo modeling, cosmic-web structure, high-redshift black-hole growth, dwarf-halo dynamics, stellar feedback and massive-star remnants.",
+  "ranking_method": "Global absolute-rubric ranking: topic relevance 60%, author affinity 20%, novelty 10%, usefulness 10%. Numerical embeddings were unavailable, so their similarity weight was transferred to topic relevance. Neutral author affinity was used for this selected set.",
+  "top_recommendations": [
+    "2612.15432"
+  ],
+  "featured_fraction": 0.05,
+  "featured_count": 1,
+  "scope": "standard",
+  "papers": [
+    {
+      "id": "2612.15432",
+      "title": "Constraining the two-loop EFTofLSS dark matter counterterms with weak lensing",
+      "authors": [
+        "Despoina Farakou",
+        "Rodrigo Calderon",
+        "David Alonso",
+        "Constantinos Skordis"
+      ],
+      "subjects": "Cosmology and Nongalactic Astrophysics (astro-ph.CO)",
+      "arxiv_comments": "24 pages, 17 figures",
+      "abstract": "We present an analysis of weak lensing observables using the two-loop Effective Field Theory of Large Scale Structure (EFTofLSS), using previously created emulators for the individual integral loop contributions, evaluated independently of their counterterm coefficients. We couple these loop emulators to a new, cosmology-dependent symbolic emulator for the EFT breakdown scale $k_{\\rm fail}$, within a fully differentiable, JAX-based inference pipeline. Validated against mock nonlinear matter power spectra, the recovered counterterms show mild sensitivity to the assumed dark-energy dynamics $\\Lambda$CDM versus $w_0w_a$CDM) and shift systematically under baryonic feedback, indicating a partial degeneracy between the two effects. Applied to cosmic microwave background (CMB) lensing from Planck, Atacama Cosmology Telescope, and South Pole Telescope combined with Planck $TT$, $TE$, $EE$, and to DES Year 3 cosmic shear, we measure the amplitude of the EFT counterterms, with constraints largely driven by the cosmic shear data. The corresponding constraints on $S_8$ are $0.8129^{+0.0162}_{-0.0148}$ for CMB TTTEEE+Lensing, $0.7546^{+0.0342}_{-0.0368}$ for DES, and $0.8270^{+0.0090}_{-0.0091}$ for their joint combination.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.15432",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.CO",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.15432",
+      "pdf_url": "https://arxiv.org/pdf/2612.15432",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "weak lensing",
+        "EFTofLSS",
+        "baryonic feedback",
+        "S8",
+        "cosmic shear"
+      ],
+      "topic_score": 10,
+      "novelty_score": 9,
+      "usefulness_score": 10,
+      "author_score": 5,
+      "tier": "featured",
+      "summary": "Two-loop EFTofLSS counterterms are constrained with CMB lensing and DES Y3 shear, exposing partial degeneracy between dark-energy dynamics and baryonic feedback.",
+      "narrative": "Weak-lensing analyses increasingly push into scales where nonlinear structure formation, baryonic feedback and cosmology become entangled. This paper develops a fully differentiable two-loop Effective Field Theory of Large Scale Structure pipeline for lensing observables. Previously constructed emulators provide the loop contributions, while a new cosmology-dependent symbolic emulator tracks the EFT breakdown scale. The setup makes the counterterm amplitudes explicit inference parameters rather than absorbing small-scale uncertainty into an external fitting function.\n\nTests on mock nonlinear matter spectra show that the recovered counterterms respond both to the assumed dark-energy model and to baryonic feedback, revealing a partial degeneracy between the two. The authors then apply the framework to Planck, ACT and SPT CMB lensing combined with Planck primary CMB, and separately to DES Year 3 cosmic shear. The counterterm constraints are driven mainly by cosmic shear. The inferred S8 values are about 0.813 for CMB TTTEEE+lensing, 0.755 for DES, and 0.827 for the joint combination, illustrating how the EFT treatment interacts with the familiar lensing-amplitude differences between datasets.\n\nThis is directly relevant to precision weak-lensing modeling because it treats nonlinear dark-matter corrections and baryonic shifts inside one differentiable inference framework. The featured full-text review was attempted through official arXiv HTML and PDF endpoints, but neither was accessible in the current tool environment, so the scientific brief remains abstract-based rather than claiming a deeper review. The main caution is that EFT counterterms are not automatically a clean physical decomposition: shifts caused by baryons and background cosmology can project onto similar directions. That degeneracy is itself an important target for future joint analyses and simulation calibration.",
+      "score": 8.9,
+      "evidence_level": "Based on the verified official arXiv abstract; official HTML and PDF full-text retrieval were attempted but unavailable in the current environment.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 1,
+      "recommended_words": "250–450",
+      "target_words": 350
+    },
+    {
+      "id": "2612.15322",
+      "title": "Extracting Host Dark Matter Halos of Quasars at Intermediate Redshifts: A Combined Clustering and Luminosity Function Based Approach",
+      "authors": [
+        "Anirban Chowdhary",
+        "Suchetana Chatterjee",
+        "Dweepsa Das"
+      ],
+      "subjects": "Cosmology and Nongalactic Astrophysics (astro-ph.CO) ; Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "Accepted for publication in MNRAS",
+      "abstract": "The halo occupation distribution (HOD) has been widely used as a framework for understanding the co-evolution of active galactic nuclei (AGN) and their host dark matter halos, but collapsing the accretion state of a halo's black hole population into a single occupation number above a luminosity threshold discards physically important information about duty cycles and fueling modes. We use a new definition of the conditional luminosity function (CLF) of AGN, a generalization of the AGN HOD, and measure it directly from the IllustrisTNG simulation over $0.1 \\le z \\le 3$. We show that a two-component model consisting of a Schechter function plus a constrained lognormal term provides a good description of the CLF across the halo mass and redshift range, with the lognormal component required to capture a bright-end excess. Using a joint Markov Chain Monte Carlo analysis of the global AGN luminosity function and real-space two-point correlation function, we investigate which components of the CLF can be identified from these complementary observables. With a simple analytic prescription for redshift evolution, the model reproduces the non-monotonic halo-mass dependence of the AGN occupation and the large-scale clustering to $z\\sim2$. This demonstrates that complete inference of the halo--AGN connection requires multiple observables with complementary sensitivity to luminosity abundance, halo environment, satellite occupation, and intra-halo spatial structure, and that physical reconstruction requires an optimal combination of observables.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.15322",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.CO",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "cross-list"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.15322",
+      "pdf_url": "https://arxiv.org/pdf/2612.15322",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "AGN HOD",
+        "conditional luminosity function",
+        "clustering",
+        "halo connection",
+        "IllustrisTNG"
+      ],
+      "topic_score": 9.5,
+      "novelty_score": 8.5,
+      "usefulness_score": 9.5,
+      "author_score": 5,
+      "tier": "high",
+      "summary": "A luminosity-dependent AGN halo model combines the luminosity function and two-point clustering to recover information lost by threshold HODs.",
+      "narrative": "Traditional AGN HODs compress accretion activity into occupation above a luminosity threshold. This study instead builds an AGN conditional luminosity function measured from IllustrisTNG and fits a Schechter plus constrained lognormal form across halo mass and redshift. Joint MCMC fits to the global luminosity function and real-space two-point correlation show that abundance and clustering constrain complementary parts of the model, including satellite occupation and halo environment. The central message is closely aligned with galaxy–halo inference: recovering the physical AGN–halo connection requires multiple observables because no single threshold occupation retains enough information about duty cycles and fueling states.",
+      "score": 8.5,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 2,
+      "recommended_words": "100–180",
+      "target_words": 140
+    },
+    {
+      "id": "2612.14755",
+      "title": "Investigating the dark matter halo-stellar disk shape correlation and its dependence on galaxy properties and environments using TNG50",
+      "authors": [
+        "Protap Halder",
+        "Mousumi Das",
+        "Sioree Ansar",
+        "Subinoy Das",
+        "Razieh Emami"
+      ],
+      "subjects": "Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "Accepted for publication in The Astrophysical Journal; 20 pages, 9 figures",
+      "abstract": "We investigate the connection between dark matter halo shape and stellar disk shape for $1{,}614$ disk galaxies ($1{,}186$ isolated, $428$ merging or/and tidally interacting) at redshift $z=0$, using the cosmological magnetohydrodynamical TNG50 simulation. We estimate halo-disk shapes using the Enclosed Volume Iterative Method via the shape parameters: minor-to-major axis ratio ($s$), intermediate-to-major axis ratio ($q$) and triaxiality ($T$). Our analysis shows that all disk-halo shape parameters are positively correlated within the stellar half-mass radius ($\\mathrm{r<r^{\\star}_{1/2}}$). Massive galaxies ($\\mathrm{\\log(M_\\star/M_\\odot) \\geq 10}$) show a stronger shape correlation ($\\rho_s(T) = 0.82$) than lower-mass galaxies ($\\rho_s(T) \\approx 0.16$--$0.30$), while gas-rich galaxies (gas fraction, $\\mathrm{f_{gas} \\geq 0.75}$) show the weakest correlations in $q$ and $T$ - an opposite trend reflecting the $M_\\star - f_{gas}$ anticorrelation. Environmental disturbances (mergers, tidal interactions) do not significantly affect $q$ and $T$ correlations within $\\mathrm{r<r^{\\star}_{1/2}}$, although $s$ correlation is weaker for merger-affected galaxies. All correlations decline gradually with increasing galaxy radius. The minor axes of the shape ellipsoids of the stellar disk and DM halo are well aligned and not significantly affected by environments. The angular momenta of both components are also well aligned for most galaxies within $r<2\\,r^{\\star}_{1/2}$; as this alignment increases, $q$ and $T$ correlations become stronger. Our results indicate that halo shape ($q$, $T$) closely follows stellar disk shape in the inner disks of massive galaxies, with this coupling weakening for lower-mass systems; environmental perturbations have little effect on triaxiality and alignment, although flattening ($s$) shows a weakly reversed trend across $M_\\star$, $f_{gas}$ and environment.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.14755",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.14755",
+      "pdf_url": "https://arxiv.org/pdf/2612.14755",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "dark matter halo shape",
+        "stellar disks",
+        "TNG50",
+        "galaxy-halo connection",
+        "environment"
+      ],
+      "topic_score": 9,
+      "novelty_score": 8,
+      "usefulness_score": 9,
+      "author_score": 5,
+      "tier": "high",
+      "summary": "TNG50 shows strong inner halo–disk shape coupling in massive galaxies, with much weaker correlations at lower stellar mass.",
+      "narrative": "Using 1,614 TNG50 disk galaxies, the authors measure stellar and dark-matter shapes with a common enclosed-volume estimator. Inner-halo axis ratios and triaxiality correlate positively with the stellar disk, with the strongest coupling in galaxies above 10^10 solar masses; lower-mass and very gas-rich systems show substantially weaker correlations. The minor axes and angular momenta of stars and dark matter are generally aligned inside roughly two stellar half-mass radii. Mergers and tidal interactions have surprisingly little effect on most of these inner shape correlations. The result provides a simulation benchmark for interpreting observed galaxy shapes as tracers of inner halo geometry.",
+      "score": 8.1,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 3,
+      "recommended_words": "100–180",
+      "target_words": 140
+    },
+    {
+      "id": "2612.14071",
+      "title": "On growing massive black holes in VESTRAL: insights from high-$z$ galaxy formation simulations with a resolved interstellar medium",
+      "authors": [
+        "Shalini Kurinchi-Vendhan",
+        "Annalisa Pillepich",
+        "Dylan Nelson",
+        "Matthew C. Smith",
+        "Kiara Jacob",
+        "Simon C. O. Glover",
+        "Ralf Klessen",
+        "Tiziana Di Matteo"
+      ],
+      "subjects": "Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "To be submitted to MNRAS. 20 pages, 14 figures. Part of a series presenting first results from VESTRAL",
+      "abstract": "The existence of rapidly growing supermassive black holes (SMBHs) in the early Universe challenges our understanding of black hole accretion and its interplay with the galactic environment. We present new results from the VESTRAL suite of zoom-in cosmological simulations evolved to $z \\approx 5.5$, featuring a multiphase interstellar medium (ISM) down to 10~K, star-by-star stellar evolution and feedback, and intermediate mass black holes seeded at $\\sim$1000 solar masses without repositioning nor prescriptions for dynamical friction. When adopting a Bondi-Hoyle-Lyttleton gas accretion model evolved self-consistently, the growth of SMBHs at early times is limited in VESTRAL: most black holes remain close to their initial seed mass. Using the resolved gaseous and stellar environments of these simulations as a framework, we test alternative seeding, positioning, and accretion models in post-processing to gain insight into the physical conditions required for rapid SMBH growth. By construction, these models neglect mergers and the evolving effects of SMBH accretion and feedback on the gas supply, and are therefore exploratory. Increasing seed masses, repositioning black holes to galaxy centers, or neglecting relative gas velocities enhances growth in only a small subset of cases. In contrast, torque-driven, accretion disk, and stellar-disruption models ``beyond'' Bondi would allow black holes to reach $M_\\mathrm{BH} ~\\sim 10^{7} \\: \\mathrm{M}_\\odot$ within the first billion years in galaxies with $M_\\mathrm{stellar} \\sim 10^{5} - 10^{9} \\: \\mathrm{M}_\\odot$, with super-Eddington episodes shortly after seeding, but the outcomes depend strongly on the adopted parameters. These pathways for early black hole growth can inform future implementations of SMBH accretion in simulations.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.14071",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.14071",
+      "pdf_url": "https://arxiv.org/pdf/2612.14071",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "VESTRAL",
+        "black hole growth",
+        "high-redshift galaxies",
+        "ISM",
+        "accretion models"
+      ],
+      "topic_score": 8.5,
+      "novelty_score": 8.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "tier": "high",
+      "summary": "Resolved VESTRAL simulations find Bondi growth inefficient for early black holes, while torque, disk and stellar-disruption prescriptions can produce rapid growth in post-processing.",
+      "narrative": "VESTRAL follows high-redshift galaxies with a cold multiphase ISM, star-by-star feedback and ~10^3-solar-mass black-hole seeds without repositioning. With self-consistent Bondi-Hoyle accretion, most seeds barely grow. Post-processing experiments show that larger seeds or artificial repositioning help only in some cases, whereas torque-driven, accretion-disk and stellar-disruption prescriptions can reach ~10^7 solar masses within the first billion years and permit super-Eddington episodes. These alternatives are exploratory because they do not feed back on the evolving gas supply, but the comparison clearly identifies accretion physics—not merely seed placement—as a dominant uncertainty in simulations of early SMBH formation.",
+      "score": 7.8,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 4,
+      "recommended_words": "100–180",
+      "target_words": 140
+    },
+    {
+      "id": "2612.13824",
+      "title": "Cosmic filament evolution on gigaparsec scales: the view from AbacusSummit",
+      "authors": [
+        "Wendy F. Wallace",
+        "Luisa Lucie-Smith",
+        "Daniela Galárraga-Espinosa"
+      ],
+      "subjects": "Cosmology and Nongalactic Astrophysics (astro-ph.CO) ; Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "19 pages, 14 figures. To be submitted to PRD, comments welcome!",
+      "abstract": "Cosmic filaments are challenging to identify and robustly characterize across cosmic time, thus limiting our ability to explore their potential as cosmological probes. Here, we characterize filament evolution in a $\\Lambda$CDM universe between $z=2.5$ and $z=0.2$ using the (2~cGpc/$h$)$^3$ AbacusSummit simulation, building the largest filament catalog to date. We identify filaments with the topological finder DisPerSE, using mass-weighted halos as tracers of the underlying matter distribution. We focus on the redshift evolution of filament length, linear mass density and connected halo mass. We find that the longest and rarest filaments have lengths $\\sim$ 300~cMpc/$h$, and studying these requires a volume of at least (1~cGpc/$h$)$^3$. The abundance of filaments shorter than 100~cMpc/$h$ changes minimally ($<$0.2 dex) over time, compared to that of longer filaments which evolves more significantly: it first increases from $z=2.5$ to $1.4$, remains relatively stable until $z=0.5$, and then decreases towards lower $z$. We find that linear mass density $\\Lambda$, is a more powerful discriminator of filament diversity than the more commonly used measure of length. The filament linear mass density estimated from halos alone closely tracks that from the total matter, which makes it promising for observational studies. We find that filaments and their connected halos co-evolve: $\\Lambda$ is strongly correlated with halo mass, following a universal relation across redshifts, with high-$\\Lambda$ filaments connected to more massive halos. This work sets the foundation for cosmological studies of filaments.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.13824",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.CO",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "cross-list"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.13824",
+      "pdf_url": "https://arxiv.org/pdf/2612.13824",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "cosmic filaments",
+        "AbacusSummit",
+        "large-scale structure",
+        "halo connectivity"
+      ],
+      "topic_score": 8.5,
+      "novelty_score": 8,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "tier": "high",
+      "summary": "A gigaparsec-scale AbacusSummit filament catalog shows linear mass density is a stronger descriptor than filament length and closely tracks connected halo mass.",
+      "narrative": "This work constructs a very large DisPerSE filament catalog in the 2 Gpc/h AbacusSummit volume from z=2.5 to 0.2. Short filaments evolve only weakly in abundance, while the rare >100 cMpc/h population changes more strongly with redshift. More importantly, filament linear mass density separates the population better than length and can be estimated accurately using halos alone. It also follows a nearly redshift-independent relation with the masses of connected halos. These findings make linear mass density an attractive observational statistic for future cosmic-web studies using spectroscopic galaxy surveys.",
+      "score": 7.75,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 5,
+      "recommended_words": "100–180",
+      "target_words": 140
+    },
+    {
+      "id": "2612.13833",
+      "title": "Dusty and Over-Pressured: High Radiation Pressures in Young, Massive Star Clusters in NGC 3256",
+      "authors": [
+        "Debosmita Pathak",
+        "Lee Armus",
+        "Sean T. Linden",
+        "Adam K. Leroy",
+        "Laura Lenkić",
+        "Thomas Lai",
+        "Vivian U",
+        "Ashley. T. Barnes",
+        "Kirsten L. Larson",
+        "Karin M. Sandstrom",
+        "Yiqing Song",
+        "Todd A. Thompson",
+        "L. Barcos-Muñoz",
+        "Thomas Bohn",
+        "V. Charmandaris",
+        "Tanio Díaz-Santos",
+        "Aaron S. Evans",
+        "Kara N. Green",
+        "Hanae Inami",
+        "Makoto A. Johnstone",
+        "Cristina Maria Lofaro",
+        "Laura A. Lopez",
+        "Jaya Nagarajan-Swenson",
+        "Claudio Ricci",
+        "María Sánchez-García",
+        "Jiayi Sun",
+        "N. Torres-Albá",
+        "Paul P. van der Werf"
+      ],
+      "subjects": "Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "13 pages, 4 figures, 1 table, accepted for publication in ApJL",
+      "abstract": "Stellar feedback (e.g., radiation, stellar winds, photo-ionization, supernovae) sets star formation efficiencies, drives cloud dispersal, shapes cluster evolution, and is highly dependent on the local environment. We present the first cluster-scale measurements of all major modes of pre-supernova stellar feedback in $\\sim$1300 young, massive star clusters in NGC 3256, the closest merging luminous infrared galaxy (LIRG). Using a combination of VLT/MUSE, HST, JWST/NIRCam, JWST/MIRI, and ALMA data, we measure the strength of stellar feedback (ultraviolet, infrared, ionizing radiation pressures, ionized gas pressure, stellar wind pressure) across NGC 3256, and compare to feedback measurements in normal star forming galaxies from the PHANGS sample. While ionized gas pressure is the dominant feedback mechanism in normal galaxies, radiation pressure dominates over ionized gas pressure in NGC 3256 (accounting for $\\gtrsim50\\%$ of the total pre-supernova feedback budget). Despite $\\sim100\\times$ higher local interstellar medium (ISM) pressures in NGC 3256 compared to PHANGS, most star clusters in NGC 3256 still appear over-pressured by about a factor of three relative to the confining ISM pressures, suggesting that pre-supernova feedback is critical for driving HII region expansion even in dense starburst environments. Only clusters in the densest regions (within $\\sim1$ kpc of either nucleus and along the overlap region, $\\Sigma_{\\rm Mol}\\gtrsim500\\,M_\\odot\\rm\\,pc^{-2}$) appear confined by the dense ISM.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.13833",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.13833",
+      "pdf_url": "https://arxiv.org/pdf/2612.13833",
+      "embedding_score": null,
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "stellar feedback",
+        "massive star clusters",
+        "radiation pressure",
+        "NGC 3256",
+        "starbursts"
+      ],
+      "topic_score": 8,
+      "novelty_score": 8.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "tier": "standard",
+      "summary": "Young massive clusters in NGC 3256 are often radiation-pressure dominated and remain over-pressured even in a dense merger ISM.",
+      "narrative": "Across roughly 1,300 young massive clusters in NGC 3256, combined MUSE, HST, JWST and ALMA data are used to estimate the main pre-supernova feedback terms. Unlike normal PHANGS galaxies, radiation pressure supplies more than half of the pre-SN pressure budget in this merger, and most clusters remain over-pressured relative to their surrounding ISM despite ambient pressures about 100 times higher. Only the densest nuclear and overlap regions appear confined. The measurements provide a valuable empirical calibration point for feedback prescriptions in extreme starbursts.",
+      "score": 7.5,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 6,
+      "recommended_words": "50–100",
+      "target_words": 75
+    },
+    {
+      "id": "2612.13847",
+      "title": "Do black holes form inside successful explosions? Late-time mid-infrared observations disfavor fallback in nearby Type II supernovae",
+      "authors": [
+        "Ana Lam",
+        "Kishalay De",
+        "Viraj R. Karambelkar",
+        "Kaustav K. Das",
+        "Jared A. Goldberg",
+        "Adam Burrows",
+        "David Vartanyan",
+        "Maya Fishbach"
+      ],
+      "subjects": "High Energy Astrophysical Phenomena (astro-ph.HE) ; Solar and Stellar Astrophysics (astro-ph.SR)",
+      "arxiv_comments": "17 pages, 9 figures, resubmitted to ApJ after first round of referee comments",
+      "abstract": "Massive stars can end their lives in core-collapse supernovae (SNe), where neutrino-driven shocks eject the star's outer layers, or fail to, leading to complete progenitor infall and black hole (BH) formation. Between these, partial fallback is theorized, where a portion of the core falls back; observational searches have identified such peculiar SNe appearing deficient in nucleosynthetic products (like $^{56}$Ni and O) at late phases. However, dust formation can suppress late-time optical emission, mimicking these signatures. We systematically analyze the volume-limited sample of nearby Type II SNe from the ZTF survey, plus two archival candidates (SN 2023rve and SN 2015C), to assess fallback candidates using contemporaneous optical and NEOWISE mid-infrared (MIR) photometry. Using dust radiative-transfer modeling to recover late-time luminosity in 15 objects with contemporaneous optical and MIR detections (excluding an additional six sources that lack MIR counterparts), we update $^{56}$Ni masses. For 9/15 objects and both archival candidates, we find evidence of dust reprocessing, confirmed by a $4.6\\,\\mu$m excess and optical depths ($\\tau>1$); when including MIR flux, inferred $^{56}$Ni masses are a median of $\\approx 1.4\\times$ higher than optical-only estimates, with the lowest-yield outliers revised upward by $\\approx 4.5\\times $. Corrected $^{56}$Ni masses reconcile fallback candidates with the normal population at comparable explosion energies, disfavoring older theoretical fallback models with extreme ($\\gtrsim 50\\times$) $^{56}$Ni suppression, whereas recent models with smaller deficits remain viable. We highlight that late-time IR observations will be critical for identifying and assessing fallback SN candidates in the LSST era and mapping BH formation in SNe.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.13847",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.SR",
+          "kind": "cross-list"
+        },
+        {
+          "category": "astro-ph.HE",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.13847",
+      "pdf_url": "https://arxiv.org/pdf/2612.13847",
+      "embedding_score": null,
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "core-collapse supernovae",
+        "black hole formation",
+        "fallback",
+        "dust",
+        "56Ni"
+      ],
+      "topic_score": 8,
+      "novelty_score": 8.5,
+      "usefulness_score": 8,
+      "author_score": 5,
+      "tier": "standard",
+      "summary": "Mid-infrared corrections raise inferred 56Ni masses in nearby Type II supernovae and weaken evidence for extreme fallback black-hole formation.",
+      "narrative": "Late optical faintness in Type II supernovae has been used to identify fallback candidates, but dust can hide radioactive luminosity. Using ZTF plus NEOWISE data and dust radiative-transfer models, the authors find MIR evidence for strong reprocessing in most of their well-observed sample. Including the IR flux raises inferred 56Ni masses by a median factor of ~1.4 and by ~4.5 for the lowest-yield outliers. This largely removes the extreme nickel deficits predicted by older fallback models, emphasizing that late-time IR coverage is essential before interpreting faint optical tails as black-hole formation signatures.",
+      "score": 7.45,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 7,
+      "recommended_words": "50–100",
+      "target_words": 75
+    },
+    {
+      "id": "2612.15057",
+      "title": "Multiple dwarf galaxy systems in the Local Volume",
+      "authors": [
+        "Kirill A. Kozyrev",
+        "Igor D. Karachentsev"
+      ],
+      "subjects": "Astrophysics of Galaxies (astro-ph.GA)",
+      "arxiv_comments": "15 pages, 8 figures, 5 tables. Submitted to PASA. Data and reproducibility package: this https URL",
+      "abstract": "The wealth of observational data on galaxy distances and radial velocities in the Local Volume allows us to study the dynamical properties of multiple dwarf galaxy systems. For dwarfs with $L_K < 10^9 L_\\odot$, we present 23 candidate associations of 56 galaxies, including 16 pairs, and seven additional dwarf subsystems in larger groups. In the principal sample the projected separations range from 2.7 to 609 kpc, with a median of 64 kpc. The median absolute difference in radial velocities is 31 km s$^{-1}$. The characteristic crossing-time scale and median projected orbital mass are 2.0 Gyr and $4.5 \\times 10^{10} M_\\odot$, respectively. The median ratio of the projected orbital mass to the K-band luminosity of the primary is 123 in solar units. Of particular interest is the large extent of some associations in comparison with the expected dimensions of dwarf galaxy haloes. For 11 of the 33 principal galaxy pairs, the projected separation exceeds twice the inferred halo radius of the primary under both adopted stellar-to-halo mass relations. In the full volumes of three IllustrisTNG simulations, 87-90% of the additional dwarf-dwarf links found by replacing galaxy luminosities with bound subhalo masses in the tidal criterion connect galaxies in distinct friends-of-friends groups. For 51 selected central dwarfs in TNG50-1, the inclusion of companions from other groups raises the median ratio of projected orbital mass to catalogue halo mass from 0.25 to 1.25 when only peculiar velocities are considered. The mean fraction of viewing directions in which the projected mass exceeds the catalogue mass increases from 15 to 56%. The large orbital masses of some nearby dwarf associations may reflect galaxy motions on scales well beyond the boundaries of individual dark matter haloes.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.15057",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "new"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.15057",
+      "pdf_url": "https://arxiv.org/pdf/2612.15057",
+      "embedding_score": null,
+      "section": "Cosmology & Galaxies",
+      "topics": [
+        "dwarf galaxies",
+        "dark matter halos",
+        "Local Volume",
+        "satellites",
+        "orbital masses"
+      ],
+      "topic_score": 8,
+      "novelty_score": 7.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "tier": "standard",
+      "summary": "Nearby dwarf associations often extend beyond individual halo boundaries, complicating orbital-mass interpretations based on isolated-halo assumptions.",
+      "narrative": "The authors identify 23 candidate multiple-dwarf associations in the Local Volume and compare their projected orbital masses with expectations for individual dwarf halos. Many pairs have separations larger than twice the inferred halo radius, and IllustrisTNG analogs show that adding inter-group companions can substantially inflate projected orbital-mass estimates. The work cautions that apparently large mass-to-light ratios in dwarf associations need not imply extraordinarily massive individual halos; large-scale environment and motions between distinct halos can dominate the estimator.",
+      "score": 7.4,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 8,
+      "recommended_words": "50–100",
+      "target_words": 75
+    },
+    {
+      "id": "2612.15148",
+      "title": "A paucity of low-mass black holes in Gaia DR4 binaries",
+      "authors": [
+        "Qing-Cang Shui",
+        "Xiao-Tian Xu",
+        "Thomas A. Baycroft",
+        "Yanqin Wu",
+        "Dong Lai"
+      ],
+      "subjects": "Solar and Stellar Astrophysics (astro-ph.SR) ; Astrophysics of Galaxies (astro-ph.GA); High Energy Astrophysical Phenomena (astro-ph.HE)",
+      "arxiv_comments": "25 pages, 7 figures",
+      "abstract": "How massive stars form black holes at the end of their lives remains an open question in stellar astrophysics. Measuring the mass function of black holes can provide important insights into this issue. In particular, observationally determining to what extent neutron stars and black holes are separated by a mass gap would place strong constraints on models of core-collapse supernova. A preliminary mass gap between neutron stars and black holes, from 2.5 to 5 solar masses, has emerged from X-ray binary studies, while gravitational-wave observations reveal one object that might populate this gap. Here we use astrometric and spectroscopic orbits from the Gaia Data Release 4 to trace the mass spectrum of candidate compact companions around main-sequence primaries. Our vetted sample of 1,899 binaries, which encompass the high-confidence Gaia black holes reported by Gaia Collaboration, exhibit a clear and empty gap from ~2.3 to ~6.4 solar masses. This interval substantially overlaps the mass gap inferred from low-mass X-ray binaries. We conclude that either stellar evolution only produces black holes above ~5 solar masses, or lowerer-mass black holes are produced but receive strong natal kicks that unbind them from binaries.",
+      "kind": "new",
+      "listing": "astro-ph",
+      "source": "https://arxiv.org/abs/2612.15148",
+      "listings": [
+        {
+          "category": "astro-ph",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.GA",
+          "kind": "cross-list"
+        },
+        {
+          "category": "astro-ph.SR",
+          "kind": "new"
+        },
+        {
+          "category": "astro-ph.HE",
+          "kind": "cross-list"
+        }
+      ],
+      "arxiv_url": "https://arxiv.org/abs/2612.15148",
+      "pdf_url": "https://arxiv.org/pdf/2612.15148",
+      "embedding_score": null,
+      "section": "Stellar Evolution & Chemical Abundances",
+      "topics": [
+        "black hole masses",
+        "Gaia DR4",
+        "massive-star remnants",
+        "binary evolution"
+      ],
+      "topic_score": 7.5,
+      "novelty_score": 8,
+      "usefulness_score": 7.5,
+      "author_score": 5,
+      "tier": "standard",
+      "summary": "Gaia DR4 detached binaries show a relative deficit of low-mass black holes, providing a new empirical constraint on massive-star remnant formation.",
+      "narrative": "Gaia DR4 astrometric binaries provide a complementary black-hole population to merger-selected gravitational-wave samples. This study argues that the detached-binary sample contains relatively few low-mass black holes compared with expectations from smooth remnant-mass functions. Although selection and binary-evolution modeling remain important, the emerging mass distribution offers a direct constraint on how massive stellar cores map onto black holes and on whether supernova/fallback physics creates structure in the remnant-mass spectrum.",
+      "score": 7.05,
+      "evidence_level": "Based on the verified official arXiv abstract; full text not independently reviewed.",
+      "review_depth": "abstract-only",
+      "full_text_source": null,
+      "rank": 9,
+      "recommended_words": "50–100",
+      "target_words": 75
+    }
+  ],
+  "coverage": {
+    "announcement_date": "2026-12-10",
+    "source_policy": "official arXiv only",
+    "official_aggregate_listing": "https://arxiv.org/list/astro-ph/new",
+    "ingestion_retrieved_at_utc": "2026-12-10T06:58:49.338119+00:00",
+    "ingestion_manifest": "https://github.com/Hoptune/astro-ph-digest/blob/arxiv-ingest/ingest/2026-12-10/manifest.json",
+    "raw_unique_records": 157,
+    "aggregate_new": 77,
+    "aggregate_cross_list": 17,
+    "aggregate_replacements": 63,
+    "screened_count": 94,
+    "selected_count": 9,
+    "excluded_count": 85,
+    "collection_scope": "astro-ph-only",
+    "screening_scope": "aggregate astro-ph new submissions and cross-lists only; replacements and subcategory-only entries excluded",
+    "featured_fraction": 0.05,
+    "featured_count": 1,
+    "shared_editorial_contract_version": "1.0",
+    "project_spec_blob_sha": "970f37494ef88f28987930d5309a92d61140a601",
+    "embeddings": "Unavailable; 25% similarity weight transferred to topic relevance",
+    "author_feedback": "Neutral author affinity used for the selected set; raw private feedback is not published.",
+    "full_text_review": "For featured paper 2612.15432, official arXiv HTML and PDF retrieval were attempted but unavailable in the current environment; the featured narrative therefore uses the verified official abstract and explicitly records the fallback.",
+    "screening_audit_count": 94
+  },
+  "screening_audit": [
+    {
+      "id": "2612.13768",
+      "title": "Polarization Calibration Tensions in Cosmic Birefringence Measurements Using the CMB",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13800",
+      "title": "Comment on \"No Significant Rotation of the Spiral Structure in the IM Lup Protoplanetary Disk\"",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13824",
+      "title": "Cosmic filament evolution on gigaparsec scales: the view from AbacusSummit",
+      "decision": "include",
+      "rationale": "A gigaparsec-scale AbacusSummit filament catalog shows linear mass density is a stronger descriptor than filament length and closely tracks connected halo mass.",
+      "topic_score": 8.5,
+      "novelty_score": 8,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "score": 7.75,
+      "rank": 5
+    },
+    {
+      "id": "2612.13831",
+      "title": "The Hot Neptune Initiative (HONEI) V: Three Hot Neptune Systems with Imaged Stellar Companions",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13832",
+      "title": "AT 2026lck: A New Galactic Recurrent Nova",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13833",
+      "title": "Dusty and Over-Pressured: High Radiation Pressures in Young, Massive Star Clusters in NGC 3256",
+      "decision": "include",
+      "rationale": "Young massive clusters in NGC 3256 are often radiation-pressure dominated and remain over-pressured even in a dense merger ISM.",
+      "topic_score": 8,
+      "novelty_score": 8.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "score": 7.5,
+      "rank": 6
+    },
+    {
+      "id": "2612.13834",
+      "title": "Disk formation and the lifetime of stars hosting small black holes",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13835",
+      "title": "Multiwavelength constraints on a massive neutron star and its magnetosphere",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13836",
+      "title": "Anisotropy of dark matter profiles as a function of galaxy surface brightness: predictions from hydrodynamical simulations",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13838",
+      "title": "Machine learning methods for astronomical time series analysis",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13842",
+      "title": "Ultra compact dwarfs as tidal remnants of nucleated dwarf galaxies",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13843",
+      "title": "TESS Reveals the Scaling Between Planet Size and Stellar Mass at the Extremes of the Main Sequence",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13845",
+      "title": "Euclid: Asteroid and comet detections from the Euclid Ecliptic Survey",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13847",
+      "title": "Do black holes form inside successful explosions? Late-time mid-infrared observations disfavor fallback in nearby Type II supernovae",
+      "decision": "include",
+      "rationale": "Mid-infrared corrections raise inferred 56Ni masses in nearby Type II supernovae and weaken evidence for extreme fallback black-hole formation.",
+      "topic_score": 8,
+      "novelty_score": 8.5,
+      "usefulness_score": 8,
+      "author_score": 5,
+      "score": 7.45,
+      "rank": 7
+    },
+    {
+      "id": "2612.13850",
+      "title": "Most radio galaxies never become extended",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13863",
+      "title": "GLIMPSE-D: Both internal and environmental processes form the \"Bazaar\" Proto-BCG at $z=3.74$",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13870",
+      "title": "Storms are Brewing in Orion: Substellar Dipper Candidates in the Orion Nebula Cluster",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13871",
+      "title": "Storms are Brewing in Orion: Survival of Exomoon Atmospheres Exposed to External Photoevaporation and Supernovae in the Orion Nebula Cluster",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13874",
+      "title": "Storms are Brewing in Orion: Nineteen Years of Imaging Confirms ONC Membership for the Candidate Exomoon Host STORM 58",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13875",
+      "title": "Storms are Brewing in Orion: multiple candidate exomoons transiting the super-Jupiter STORM 58",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13876",
+      "title": "Storms are Brewing in Orion: Discovery of Multiple Candidate Occultations around Super Jupiter STORM 58",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13877",
+      "title": "Storms are Brewing in Orion: JWST Reveals Substellar Variability, Flares, Dippers, and Transiting Exomoon Candidates",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13885",
+      "title": "Dusty filamentary structures and the millimeter excess emission at the crab nebula",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13932",
+      "title": "Synthetic Gaia DR4 Catalogs from Hydrodynamical Simulations",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13947",
+      "title": "The MPIfR-MeerKAT Galactic Plane Survey III. Six pulsar discoveries in the Galactic Centre region at 2.4 GHz",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13955",
+      "title": "The Milky Way Rotation Curve from Non-Dirichlet General Relativity",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14052",
+      "title": "Searches for Neutrino Emission from Galactic X-Ray Binaries with Twelve Years of IceCube Track and Cascade Data",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14055",
+      "title": "MESS-LAMOST. I. Mass and flux ratios for 1237 double-lined spectroscopic binaries from LAMOST DR11",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14061",
+      "title": "NGC 300 ULX-1, NICER Than Ever Before: A Reanalysis of an Ultraluminous X-ray Pulsar with NICER, its SCORPEON Background Model, and Swift",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14067",
+      "title": "Probing the Diffuse Gamma-Ray Background with Neural Posterior Estimation and AEGIS",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14071",
+      "title": "On growing massive black holes in VESTRAL: insights from high-$z$ galaxy formation simulations with a resolved interstellar medium",
+      "decision": "include",
+      "rationale": "Resolved VESTRAL simulations find Bondi growth inefficient for early black holes, while torque, disk and stellar-disruption prescriptions can produce rapid growth in post-processing.",
+      "topic_score": 8.5,
+      "novelty_score": 8.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "score": 7.8,
+      "rank": 4
+    },
+    {
+      "id": "2612.14073",
+      "title": "Gaia Data Release 4: The parallax and 3D geometry of the Large Magellanic Cloud",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14089",
+      "title": "EmberFlow: Extending ChronoFlow for M Dwarf Gyrochronology",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14105",
+      "title": "No scattering substructure detected in RadioAstron observations of quasars 0657+172 and 2209+236",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14110",
+      "title": "vortrace: Fast and Exact Projections through Voronoi Meshes",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14157",
+      "title": "Constraining the Transition from Neutron Star to Black Hole Formation",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14192",
+      "title": "The EDGE-CALIFA Survey: Linking Stellar Angular Momentum to the Molecular Gas Reservoir",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14453",
+      "title": "Unraveling the Day When Solar Wind Died: Insight From Global MHD Simulations",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14548",
+      "title": "Pattern method for testing variability of physical constants",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14579",
+      "title": "A Transformer for Wide-Field Star Identification and Astrometric Initialization",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14589",
+      "title": "Probing Planets Around Fast Radio Burst Sources through Diffraction",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14659",
+      "title": "Cosmological Parameter Inference from Large-Scale Structure via Sparse Precision Matrices",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14675",
+      "title": "A Multi-Wavelength Correlation Study of Rotation-Powered Pulsars and Their Nebulae",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14755",
+      "title": "Investigating the dark matter halo-stellar disk shape correlation and its dependence on galaxy properties and environments using TNG50",
+      "decision": "include",
+      "rationale": "TNG50 shows strong inner halo–disk shape coupling in massive galaxies, with much weaker correlations at lower stellar mass.",
+      "topic_score": 9,
+      "novelty_score": 8,
+      "usefulness_score": 9,
+      "author_score": 5,
+      "score": 8.1,
+      "rank": 3
+    },
+    {
+      "id": "2612.14767",
+      "title": "Iceline Enrichment and Shadow-Induced Cold Traps in Jupiter's Circumplanetary Disk",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14781",
+      "title": "Deep sub-arcsecond wide-field LOFAR imaging of the Euclid Deep Field North",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14798",
+      "title": "On the distances to the Galactic shell-like supernova remnants",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14833",
+      "title": "The Nova Population in Centaurus A: An Intrinsic Rate from Six New Discoveries with BlackGEM",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14858",
+      "title": "3D Model Spectra of White Dwarfs Accreting Planetary Debris",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14868",
+      "title": "First evidence for a light axion-like particle in the CMB",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14928",
+      "title": "Simple Stellar Populations with Gaia Data Release 4: Asteroseismic Surface Gravities and Masses for Four Million Field Stars",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15003",
+      "title": "Nuclear X-ray--Balmer coupling and parsec-scale radio decoupling in local little red dot analogs",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15026",
+      "title": "Storms are Brewing in Orion: The First Near-Infrared Catalog of Flaring Substellar Objects in the Orion Nebula Cluster",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15056",
+      "title": "Pulsars associated with LHAASO sources",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15057",
+      "title": "Multiple dwarf galaxy systems in the Local Volume",
+      "decision": "include",
+      "rationale": "Nearby dwarf associations often extend beyond individual halo boundaries, complicating orbital-mass interpretations based on isolated-halo assumptions.",
+      "topic_score": 8,
+      "novelty_score": 7.5,
+      "usefulness_score": 8.5,
+      "author_score": 5,
+      "score": 7.4,
+      "rank": 8
+    },
+    {
+      "id": "2612.15132",
+      "title": "The MPIfR-MeerKAT Galactic Plane Survey IV. Setup and initial results of the Galactic Centre survey",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15148",
+      "title": "A paucity of low-mass black holes in Gaia DR4 binaries",
+      "decision": "include",
+      "rationale": "Gaia DR4 detached binaries show a relative deficit of low-mass black holes, providing a new empirical constraint on massive-star remnant formation.",
+      "topic_score": 7.5,
+      "novelty_score": 8,
+      "usefulness_score": 7.5,
+      "author_score": 5,
+      "score": 7.05,
+      "rank": 9
+    },
+    {
+      "id": "2612.15168",
+      "title": "Cosmological-Model-Independent $H_0$ from GWTC-5.0 Standard Sirens, Unanchored Type Ia Supernovae, and TDCOSMO Time-Delay Lenses",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15183",
+      "title": "The 1.4 μm Absorption Feature in X-ray-selected AGN and LRDs: Establishing a Stellar-population Baseline",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15195",
+      "title": "Sub-Solar $^{12}$CO/$^{13}$CO ratio detected in the atmosphere of YSES 1 b with GRAVITY at VLTI",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15198",
+      "title": "Large Language Models in Fast Radio Burst Cosmology: A Multi-Agent Search for Dispersion Measure Distributions",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15243",
+      "title": "Mapping Compact Stars Through Dimensionality Reduction and Clustering",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15313",
+      "title": "Complex Group Speed of Alfvén Waves in Partially Ionised Solar Plasmas with Steady Flows",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15322",
+      "title": "Extracting Host Dark Matter Halos of Quasars at Intermediate Redshifts: A Combined Clustering and Luminosity Function Based Approach",
+      "decision": "include",
+      "rationale": "A luminosity-dependent AGN halo model combines the luminosity function and two-point clustering to recover information lost by threshold HODs.",
+      "topic_score": 9.5,
+      "novelty_score": 8.5,
+      "usefulness_score": 9.5,
+      "author_score": 5,
+      "score": 8.5,
+      "rank": 2
+    },
+    {
+      "id": "2612.15323",
+      "title": "Proceedings: Fast optical transients from non-explosive white-dwarf mergers",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15383",
+      "title": "A Latent Space for Amortised Bayesian Uncertainty Quantification and Evidence Evaluation in Interferometric Visibilities",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15386",
+      "title": "Bulge assembly and central star formation in massive star-forming galaxies at $z\\sim1.5$ with JWST and ALMA",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15394",
+      "title": "Nearly coplanar orbits of giant planets with periods between one month and a century, from Gaia DR4 and Hipparcos",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15407",
+      "title": "Ultramassive white dwarf models for asteroseismology",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15432",
+      "title": "Constraining the two-loop EFTofLSS dark matter counterterms with weak lensing",
+      "decision": "include",
+      "rationale": "Two-loop EFTofLSS counterterms are constrained with CMB lensing and DES Y3 shear, exposing partial degeneracy between dark-energy dynamics and baryonic feedback.",
+      "topic_score": 10,
+      "novelty_score": 9,
+      "usefulness_score": 10,
+      "author_score": 5,
+      "score": 8.9,
+      "rank": 1
+    },
+    {
+      "id": "2612.15438",
+      "title": "On the Stability of Oscillons in the Presence of Direct Couplings",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15439",
+      "title": "Virgo IV: A Diffuse Dwarf Galaxy Hidden in the Sagittarius Stream",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15442",
+      "title": "Intertwined Substructures and Hub-Filament Systems Associated with Star Formation in the Massive Filament G351.77$-$0.53",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15447",
+      "title": "The environment and nature of MWC 656 in Gaia DR4",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15471",
+      "title": "Optical spectropolarimetry of two $γ$-ray-emitting narrow-line Seyfert 1 galaxies: A probe of broad-line region geometry",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15473",
+      "title": "Fast and differentiable integrals over products of Bessel functions for cosmological inference with pylevin",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15481",
+      "title": "An Excess of Gaia Giant Planets in Systems of Small Inner Planets",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.12669",
+      "title": "Polarized images of inner-ISCO flows in rotating wormholes",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13703",
+      "title": "From Sky to Screen - Improving File Downlinking over Error-Prone, Omni-directional Links from the Stratosphere",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13821",
+      "title": "Cosmic perturbations and baryon asymmetry from a rotating field",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13828",
+      "title": "Thermal axion production at strong coupling",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13853",
+      "title": "Nonlinear dynamics of black-hole microstates",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.13890",
+      "title": "Complex-reflectivity measurement, mode mismatch, and back-reflection in serial optical cavities for gravitational-wave detectors",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14011",
+      "title": "Physics Nobel Prize 2026: Using deep Antarctic ice to explore outer space",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14152",
+      "title": "Infrared Renormalization-Group Flow and Galactic Rotation Curves in Effective Field Theory of Gravity",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14179",
+      "title": "A Fractional Power Law for Binary Neutron Star Tides",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14676",
+      "title": "Shaping Cosmic Expansion with a Time-Asymmetric Vacuum",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14715",
+      "title": "First-order self-force scalar-body interaction in the Kerr extreme mass ratio inspiral system",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14870",
+      "title": "Neural network model for detecting auroral optical microbursts",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.14894",
+      "title": "Molecules in Neutron-Star Magnetic Fields from a Magnetic Green's Function in Multiresolution Analysis",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15173",
+      "title": "Convergence of nucleation rate calculations for first-order phase transitions",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15317",
+      "title": "The impact of detector design on inspiral tests of general relativity with Cosmic Explorer and Einstein Telescope",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15398",
+      "title": "The Scalar Spectral Index of Standard Model Higgs Inflation",
+      "decision": "exclude",
+      "rationale": "Outside the digest's prioritized scientific scope after abstract screening.",
+      "topic_score": 3.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    },
+    {
+      "id": "2612.15469",
+      "title": "Supernova emission of neutrinophilic dark fermions: self-consistent cooling bounds from free streaming to trapping",
+      "decision": "exclude",
+      "rationale": "Scientifically adjacent, but the abstract did not show sufficiently direct relevance or actionability for the current galaxy–halo/LSS or stellar-evolution/abundance priorities.",
+      "topic_score": 5.5,
+      "novelty_score": 6.5,
+      "usefulness_score": 4.5
+    }
+  ],
+  "highlights": [
+    {
+      "text": "Two-loop EFTofLSS lensing exposes baryon–dark-energy counterterm degeneracy",
+      "paper_ids": [
+        "2612.15432"
+      ]
+    },
+    {
+      "text": "AGN luminosity functions and clustering jointly recover the halo connection",
+      "paper_ids": [
+        "2612.15322"
+      ]
+    },
+    {
+      "text": "Inner halo shape closely follows massive stellar disks in TNG50",
+      "paper_ids": [
+        "2612.14755"
+      ]
+    },
+    {
+      "text": "Resolved high-z simulations struggle to grow black holes with Bondi accretion",
+      "paper_ids": [
+        "2612.14071"
+      ]
+    },
+    {
+      "text": "Filament linear mass density emerges as a promising survey statistic",
+      "paper_ids": [
+        "2612.13824"
+      ]
+    }
+  ]
+}
