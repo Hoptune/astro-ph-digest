@@ -46,6 +46,8 @@ def main():
             sample={"date":"2026-11-25","provider":"deepseek","model":"deepseek-flash","run_id":12345,"coverage":{"scope":"standard"},"summary":"Mock alternative report","highlights":[],"papers":[]}
             page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[{"date":"2026-11-25","model":"deepseek-flash","run_id":12345,"scope":"standard","paper_count":0},{"date":"2026-11-25","model":"deepseek-flash","run_id":12344,"scope":"standard","paper_count":0}]}))
             page.route(archive_url+"2026-11-25/deepseek-flash/12345.json",lambda route:route.fulfill(json=sample))
+            # Keep the historical math fixture independent of current announcements.
+            page.route("**/daily/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-11-26"]}))
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
             expect(page.locator("#report-controls")).to_be_visible()
@@ -198,6 +200,13 @@ def main():
             page.locator("#generation-toggle").click()
             expect(page.get_by_role("dialog",name="Generate digest")).to_be_visible()
             page.locator("#generation-close").click()
+            # Check automatic feed precedence and links with a newer listing.
+            page.route("**/daily/index.json",lambda route:route.fulfill(json={"dates":["2026-12-17"]}))
+            page.route("**/daily/2026-12-17.json",lambda route:route.fulfill(json={"date":"2026-12-17","provider":"arxiv","papers":[{"id":"2612.00001","title":"Automatic listing","authors":["Test Author"],"abstract":"Example"}]}))
+            page.reload(wait_until="load")
+            expect(page.locator("#provider")).to_have_value("daily")
+            expect(page.locator("#date")).to_have_value("2026-12-17")
+            expect(page.locator("article h3 a")).to_have_attribute("href","https://arxiv.org/abs/2612.00001")
             browser.close()
     finally:
         server.shutdown()
