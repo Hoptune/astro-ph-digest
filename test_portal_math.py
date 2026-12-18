@@ -49,6 +49,8 @@ def main():
             # Keep the historical math fixture independent of current announcements.
             page.route("**/daily/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-11-26"]}))
+            import json
+            report=json.loads((Path(__file__).resolve().parent/"reports/2026-11-26.json").read_text())
             page.goto(f"http://127.0.0.1:{server.server_port}/",wait_until="load",timeout=60000)
             expect(page.locator("#report-controls")).to_be_visible()
             expect(page.locator("#liked")).not_to_be_visible()
@@ -60,7 +62,7 @@ def main():
             expect(page.locator("#summary")).to_contain_text("DeepSeek Flash")
             page.locator("#date").select_option("2026-11-26")
             expect(page.locator("#provider")).to_have_value("gpt")
-            expect(page.locator("#summary .summary-text")).to_contain_text("107 of 254 collected records screened")
+            expect(page.locator("#summary .summary-text")).to_contain_text(report["summary"])
             expect(page.locator("#date option[value='2026-11-26']")).to_have_count(1,timeout=30000)
             expect(page.locator("#date option[value^=preview]")).to_have_count(0)
             expect(page.locator("#date")).not_to_contain_text("Historical test")
@@ -70,9 +72,9 @@ def main():
             expect(card).to_have_count(1,timeout=30000)
             expect(card.locator("h3 .katex")).to_have_count(1)
             expect(card.locator(".paper-story .katex").first).to_be_visible()
-            expect(page.locator("#summary .highlight-link")).to_have_count(5)
-            expect(page.locator("#summary .summary-highlights li")).to_have_count(5)
-            expect(page.locator("#summary .summary-text")).to_contain_text("107 of 254 collected records screened")
+            expect(page.locator("#summary .highlight-link")).to_have_count(len(report["highlights"]))
+            expect(page.locator("#summary .summary-highlights li")).to_have_count(len(report["highlights"]))
+            expect(page.locator("#summary .summary-text")).to_contain_text(report["summary"])
             expect(page.locator("#summary .method")).to_have_count(0)
             expect(page.locator("#summary")).not_to_contain_text("Provisional editorial")
             details=card.locator("details.paper-abstract")
@@ -96,10 +98,8 @@ def main():
             }""")
             assert result == {"count":5,"display":2,"errors":0},result
             page.locator("#search").fill("")
-            expect(page.locator("#papers article")).to_have_count(52)
+            expect(page.locator("#papers article")).to_have_count(len(report["papers"]))
             # All areas must use one globally sorted list, not category blocks.
-            import json
-            report=json.loads((Path(__file__).resolve().parent/"reports/2026-11-26.json").read_text())
             ordered=sorted(report["papers"],key=lambda p:-(p.get("score") or 0))
             def expected_ids(papers):
                 import re
@@ -127,7 +127,7 @@ def main():
                 assert page.evaluate("location.hash")==href
                 expect(page.locator("#search")).to_have_value("")
             assert actual_ids()==expected_ids(ordered)
-            print("All five highlight links resolve to the correct paper summaries")
+            print("All highlight links resolve to the correct paper summaries")
             print("Global relevance and category ranking verified for",len(ordered),"papers")
             print("Rendered math nodes:",page.locator("#papers .katex").count())
             print("Fallback math errors:",page.locator("#papers .katex-error").count())
