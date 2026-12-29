@@ -5,10 +5,12 @@ import {DatabaseSync} from 'node:sqlite';
 import {handle,normalizeEvent,foldFeedback} from './worker.mjs';
 
 const origin='https://auth.zwshao.com', portal='https://zwshao.com';
-function setup(){
+function setup({legacySchema=false}={}){
   const sql=new DatabaseSync(':memory:');
-  sql.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
-  const db={prepare(query){const statement=sql.prepare(query);return {bind(...args){return {first:async()=>statement.get(...args),run:async()=>statement.run(...args)}}}},batch:async jobs=>Promise.all(jobs.map(j=>j.run()))};
+  let schema=readFileSync(new URL('./schema.sql',import.meta.url),'utf8');
+  if(legacySchema)schema=schema.split('CREATE TABLE IF NOT EXISTS feedback_meta')[0];
+  sql.exec(schema);
+  const db={prepare(query){const statement=sql.prepare(query);const wrap=(...args)=>({first:async()=>statement.get(...args),run:async()=>statement.run(...args),all:async()=>({results:statement.all(...args)})});return {bind:(...args)=>wrap(...args),...wrap()}},batch:async jobs=>Promise.all(jobs.map(j=>j.run()))};
   const env={DB:db,AUTH_ORIGIN:origin,PORTAL_ORIGIN:portal,PORTAL_URL:portal+'/astro-ph-digest/',OWNER:'Hoptune',OWNER_ID:'37148006',FEEDBACK_REPO:'Hoptune/astro-ph-feedback',FEEDBACK_ISSUE:'1',GITHUB_CLIENT_ID:'test-client',GITHUB_CLIENT_SECRET:'test-secret',SESSION_ENCRYPTION_KEY:Buffer.alloc(32,17).toString('base64url')};
   return {env,sql};
 }
@@ -134,3 +136,47 @@ test('Actions rejection distinguishes missing repository from insufficient permi
 test('alternative screening scope is rejected',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);const input={date:'2026-11-26',model:'deepseek-flash',scope:'extended'};assert.equal((await handle(req('/deepseek/dispatch','POST',l.session,input),env)).status,400);assert.equal(fake.dispatches.length,0);sql.close()});
 
 test('retired GPT request routes cannot create requests',async t=>{const fake=stub(t),{env,sql}=setup(),l=await login(env);assert.equal((await handle(req('/chatgpt/request','GET',l.session),env)).status,404);assert.equal((await handle(req('/chatgpt/request','POST',l.session,{date:'2026-11-26'}),env)).status,404);assert.equal(fake.dispatches.length,0);sql.close()});
+
+test('D1-first feedback avoids per-click GitHub owner checks and mirrors asynchronously via waitUntil',async t=>{
+  let ghCalls=[];
+  const {env,sql}=setup();
+  const baseFetch=stub(t);
+  const origFetch=globalThis.fetch;
+  globalThis.fetch=async(url,opts)=>{ghCalls.push(new URL(url).pathname);return origFetch(url,opts)};
+  const l=await login(env);
+  ghCalls=[];
+  // First /session hydrates D1 once from GitHub issue comments (no /user or /repos call).
+  const s1=await handle(req('/session','GET',l.session),env);
+  assert.equal(s1.status,200);
+  assert.deepEqual(ghCalls,['/repos/Hoptune/astro-ph-feedback/issues/1/comments']);
+  // Second /session serves strictly from D1 with zero GitHub API calls!
+  ghCalls=[];
+  const s2=await handle(req('/session','GET',l.session),env);
+  assert.equal(s2.status,200);
+  assert.deepEqual(ghCalls,[]);
+  // POST /feedback writes synchronously to D1 and mirrors via ctx.waitUntil.
+  const bg=[];
+  const ctx={waitUntil:p=>bg.push(p)};
+  const p1=await handle(req('/feedback','POST',l.session,{type:'astro-follow-v1',author:'Jane Doe',follow:true}),env,ctx);
+  assert.equal(p1.status,200);
+  assert.equal(bg.length,1);
+  // Already reflected in D1 immediately before waitUntil even settles!
+  const s3=await (await handle(req('/session','GET',l.session),env)).json();
+  assert.deepEqual(s3.follows,[['jane doe',true]]);
+  await Promise.all(bg);
+  assert.equal(baseFetch.posts.length,1);
+  assert.ok(!ghCalls.includes('/user')&&!ghCalls.includes('/repos/Hoptune/astro-ph-feedback'));
+  sql.close();
+});
+
+test('gracefully falls back to GitHub issue when D1 feedback tables are not migrated yet',async t=>{
+  const fake=stub(t),{env,sql}=setup({legacySchema:true}),l=await login(env);
+  const bg=[];
+  const ctx={waitUntil:p=>bg.push(p)};
+  assert.equal((await handle(req('/session','GET',l.session),env)).status,200);
+  assert.equal((await handle(req('/feedback','POST',l.session,{type:'astro-feedback-v1',arxiv_id:'2612.00001',vote:1}),env,ctx)).status,200);
+  assert.equal(bg.length,0);
+  assert.equal(fake.posts.length,1);
+  assert.deepEqual((await (await handle(req('/session','GET',l.session),env)).json()).votes,[['2612.00001',1]]);
+  sql.close();
+});

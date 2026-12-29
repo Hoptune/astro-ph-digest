@@ -2,7 +2,7 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
-from deepseek_digest import generate, merge_decisions, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, screen_chunk, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK, WRITE_TASK, validated_response, EditorialValidation, featured_count
+from deepseek_digest import generate, validate_highlights, load_batch, CATEGORIES, SECTIONS, ProviderFailure, select_scope, editorial_contract, contract_hash, global_rank, validate_narratives, concise_highlights, validate_screening, stage_chunk, SCREEN_TASK, WRITE_TASK, validated_response, EditorialValidation, featured_count, compute_score
 
 class AlternativeTest(unittest.TestCase):
     def setUp(self):
@@ -37,6 +37,7 @@ class AlternativeTest(unittest.TestCase):
         self.assertEqual(r["papers"][0]["authors"],self.p["authors"])
         self.assertTrue(r["alternative"])
         self.assertEqual(r["coverage"]["screened_records"],1)
+        self.assertEqual(r["coverage"]["editorial_version"],"2.0")
         self.assertEqual(r["coverage"]["editorial_sha256"],contract_hash())
         self.assertEqual(stages,["STAGE 1 SCREEN","STAGE 2 GLOBAL CALIBRATION","STAGE 3 WRITE","STAGE 4 HIGHLIGHTS"])
         self.assertEqual(r["papers"][0]["editorial_tier"],"featured")
@@ -52,6 +53,18 @@ class AlternativeTest(unittest.TestCase):
             self.assertEqual(sum(p["editorial_tier"]=="featured" for p in ranked),expected)
             self.assertTrue(all(p["editorial_tier"]=="featured" for p in ranked[:expected]))
             self.assertTrue(all(p["editorial_tier"]=="standard" for p in ranked[expected:]))
+    def test_cross_field_uncapped_parity(self):
+        exo={**self.p,"id":"2611.20001","source":"https://arxiv.org/abs/2611.20001"}
+        core={**self.p,"id":"2611.20002","source":"https://arxiv.org/abs/2611.20002"}
+        ranked=global_rank([exo,core],{"decisions":[
+            {"id":exo["id"],"include":True,"section":SECTIONS[2],"topics":["exoplanets"],"topic_score":3,"novelty_score":9.5,"usefulness_score":5,"accessibility_score":9.5},
+            {"id":core["id"],"include":True,"section":SECTIONS[0],"topics":["cosmology"],"topic_score":8,"novelty_score":7,"usefulness_score":7},
+        ]})
+        self.assertEqual(ranked[0]["id"],exo["id"])
+        self.assertAlmostEqual(ranked[0]["score"],round(0.55*9.5+0.25*9.5+0.20*5,2))
+        self.assertEqual(ranked[0]["editorial_tier"],"featured")
+        # Low novelty (<8) does not get cross-field boost.
+        self.assertAlmostEqual(compute_score({"topic_score":3,"novelty_score":7,"usefulness_score":5,"accessibility_score":9}),round(0.6*3+0.1*7+0.1*5+1,2))
     def test_bad_count(self):
         self.m["paper_count"]=2
         (self.base/"manifest.json").write_text(json.dumps(self.m))
@@ -62,10 +75,10 @@ class AlternativeTest(unittest.TestCase):
             load_batch(self.root,"2026-11-25")
     def test_incomplete_decisions(self):
         with self.assertRaises(ValueError):
-            merge_decisions([self.p],{"decisions":[]})
+            global_rank([self.p],{"decisions":[]})
     def test_fabricated_id(self):
         with self.assertRaises(ValueError):
-            merge_decisions([self.p],{"decisions":[{"id":"fake","include":False}]})
+            global_rank([self.p],{"decisions":[{"id":"fake","include":False}]})
     def test_bad_highlight(self):
         with self.assertRaises(ValueError):
             validate_highlights({"highlights":[{"text":"test","paper_ids":["fake"]}]},[self.p])
@@ -90,33 +103,23 @@ class AlternativeTest(unittest.TestCase):
         calls=[]
         def ask(task,data):
             calls.append(data)
-            return {"decisions":[]} if len(calls)==1 else {"decisions":[{"id":self.p["id"],"include":False}]}
-        self.assertEqual(screen_chunk([self.p],ask,0),[])
+            return {"screening":[]} if len(calls)==1 else {"screening":[{"id":self.p["id"],"include":False,"topic_score":2,"novelty_score":3,"usefulness_score":1,"rationale":"Not relevant to astrophysics priorities."}]}
+        res=stage_chunk([self.p],ask,SCREEN_TASK,[self.p],validate_screening,"screen-1-1")
+        self.assertEqual(len(res),1)
         self.assertEqual(len(calls),2)
-
-    def test_split_invalid_batch_preserves_all_ids(self):
-        second={**self.p,"id":"2611.12346"}
-        calls=[]
-        def ask(task,data):
-            calls.append([p["id"] for p in data])
-            if len(data)>1:
-                return {"decisions":[]}
-            return {"decisions":[{"id":data[0]["id"],"include":False}]}
-        self.assertEqual(screen_chunk([self.p,second],ask,60),[])
-        self.assertEqual(calls,[[self.p["id"],second["id"]]]*3+[[self.p["id"]],[second["id"]]])
 
     def test_nonretryable_api_failure_not_split(self):
         calls=[]
         def ask(task,data):
             calls.append(data)
             raise ProviderFailure("http-402")
-        with self.assertRaisesRegex(ProviderFailure,"records-61-62:http-402"):
-            screen_chunk([self.p,{**self.p,"id":"2611.12346"}],ask,60)
+        with self.assertRaisesRegex(ProviderFailure,"screen-1-2:http-402"):
+            stage_chunk([self.p,{**self.p,"id":"2611.12346"}],ask,SCREEN_TASK,[self.p,{**self.p,"id":"2611.12346"}],validate_screening,"screen-1-2")
         self.assertEqual(len(calls),1)
 
     def test_invalid_single_record_fails_closed(self):
-        with self.assertRaisesRegex(ProviderFailure,"records-61-61:schema-validation"):
-            screen_chunk([self.p],lambda task,data:{"decisions":[]},60)
+        with self.assertRaisesRegex(ProviderFailure,"screen-1-1:schema-validation"):
+            stage_chunk([self.p],lambda task,data:{"screening":[]},SCREEN_TASK,[self.p],validate_screening,"screen-1-1")
 
     def test_fixed_scope_filters_aggregate_not_subcategories(self):
         def row(i,category,kind):

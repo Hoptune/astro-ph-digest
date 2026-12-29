@@ -119,10 +119,51 @@ def recover_abstracts(path):
     tmp.replace(path)
     return True
 
+def rows_from_ingest(manifest_path):
+    manifest_path = Path(manifest_path)
+    m = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if m.get("source_policy") != "official arXiv only" or m.get("complete_astro_ph") is not True:
+        raise ValueError("Unverified ingestion manifest")
+    root = manifest_path.parent.parent.parent if manifest_path.name == "manifest.json" else manifest_path.parent.parent
+    # Paths in manifest are relative to repo root (e.g. ingest/YYYY-MM-DD/papers-01.jsonl).
+    if not m.get("files") or not (root / m["files"][0]).exists():
+        root = Path.cwd()
+    rows = []
+    for rel in m["files"]:
+        for line in (root / rel).read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            p = json.loads(line)
+            agg = [x for x in p.get("listings", []) if x.get("category") == "astro-ph"]
+            if not agg:
+                continue
+            kind = next((x["kind"] for x in agg if x["kind"] in ("new", "cross-list")), None)
+            if kind is None:
+                continue
+            rows.append({
+                "id": p["id"],
+                "title": p["title"],
+                "authors": p["authors"],
+                "subjects": p["subjects"],
+                "arxiv_comments": p.get("arxiv_comments", ""),
+                "abstract": p["abstract"],
+                "kind": kind,
+                "listing": "astro-ph",
+                "source": p["source"],
+            })
+    return m["date"], rows
+
 if __name__=="__main__":
+    import argparse
+    ap=argparse.ArgumentParser()
+    ap.add_argument("--from-ingest",type=Path,help="Build daily/ from a verified local collect_arxiv.py manifest without re-fetching /new")
+    args=ap.parse_args()
     errors=[]
     try:
-        day,rows,_=fetch("astro-ph")
+        if args.from_ingest and args.from_ingest.is_file():
+            day,rows=rows_from_ingest(args.from_ingest)
+        else:
+            day,rows,_=fetch("astro-ph")
         publish(day,rows,False)
     except Exception as e:
         errors.append(str(e))

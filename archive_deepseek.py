@@ -43,7 +43,7 @@ def archive_report(root, report, date, model, run_id, legacy=False):
         require(type(p["score"]) in (float,int) and math.isfinite(p["score"]) and 0<=p["score"]<=10,"Invalid score")
     validate_highlights(report,papers)
     if coverage.get("editorial_version") is not None:
-        require(coverage["editorial_version"]=="1.0" and isinstance(coverage.get("editorial_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",coverage["editorial_sha256"]),"Invalid shared editorial version")
+        require(coverage["editorial_version"] in ("1.0","2.0") and isinstance(coverage.get("editorial_sha256"),str) and re.fullmatch(r"[0-9a-f]{64}",coverage["editorial_sha256"]),"Invalid shared editorial version")
         require(papers==sorted(papers,key=lambda p:(-p["score"],canonical(p["id"]))),"Report not globally ranked")
         if "featured_fraction" in coverage or "featured_count" in coverage:
             n_featured=featured_count(len(papers))
