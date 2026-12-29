@@ -1,11 +1,24 @@
 'use strict';
 const $=id=>document.getElementById(id), node=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
 let cfg,dates=[],current=null,sessionConnected=false,accountChecking=true,epoch=0,likedOnly=false,votes=new Map(),follows=new Map(),cache=new Map(),busy=false,expandedAbstracts=new Set();
+let feedbackQueue=Promise.resolve(),pendingWrites=0,voteSeq=new Map(),followSeq=new Map();
+let canonicalProviders=new Map();
 const key=s=>s.normalize('NFKC').trim().toLowerCase().replace(/\s+/g,' ');
 const pid=s=>String(s).replace(/v\d+$/,'');
 const status=s=>$('status').textContent=s;
 async function json(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
-function disconnect(){epoch++;sessionConnected=false;votes.clear();follows.clear();likedOnly=false;$('liked').setAttribute('aria-pressed','false');render()}
+function canonicalLabel(d,report){
+  const p=report?.provider||canonicalProviders.get(d);
+  return p==='antigravity'?'Antigravity':'ChatGPT';
+}
+function disconnect(){
+  const wasLiked=likedOnly;
+  epoch++;sessionConnected=false;votes.clear();follows.clear();voteSeq.clear();followSeq.clear();pendingWrites=0;
+  likedOnly=false;$('liked').setAttribute('aria-pressed','false');
+  updateAccount();
+  if(wasLiked)render();
+  else syncOwnerControls();
+}
 function authBase(){if(!cfg?.authBase)return '';try{const u=new URL(cfg.authBase);return u.origin==='https://auth.zwshao.com'&&u.pathname==='/'?u.origin:''}catch{return ''}}
 function connected(){return sessionConnected}
 function updateAccount(){const b=$('account-button'),out=$('disconnect');if(!b)return;b.disabled=accountChecking||busy||!authBase();b.dataset.connected=String(connected());b.textContent=accountChecking?'Checking sign-in…':connected()?'✓ Signed in as '+cfg.owner:authBase()?'Sign in with GitHub':'Sign-in unavailable';b.title=connected()?'Show sign-out option':'Sign in to save private feedback';if(!connected()){out.hidden=true;b.setAttribute('aria-expanded','false')}out.disabled=busy||accountChecking;$('liked').hidden=!connected();updateDeepseek()}
@@ -52,17 +65,123 @@ async function startDeepseek(event){
     const data=await sessionApi('/deepseek/dispatch',{method:'POST',body:JSON.stringify({date,model})});
     if(e!==epoch||!connected())return;
     if(!data.accepted)throw Error('GitHub did not confirm acceptance. Check recent runs before retrying.');
-    $('deepseek-status').textContent='Request accepted by GitHub. The GPT archive is unchanged.';
+    $('deepseek-status').textContent='Request accepted by GitHub. The canonical archive is unchanged.';
     const a=$('deepseek-result');a.href=Number.isSafeInteger(data.id)&&data.id>0?'https://github.com/Hoptune/astro-ph-digest/actions/runs/'+data.id:'https://github.com/Hoptune/astro-ph-digest/actions/workflows/deepseek-alternative.yml';a.hidden=false;
   }catch(err){if(e===epoch&&connected())deepseekError(err)}
   finally{if(e===epoch){deepseekBusy=false;updateDeepseek();refreshDeepseek()}else deepseekBusy=false}
 }
 
-async function restoreSession(){if(!authBase()){accountChecking=false;updateAccount();return;}const e=epoch;try{const data=await sessionApi('/session');if(e!==epoch)return;if(!data.connected||key(data.login)!==key(cfg.owner))throw Error('Owner session verification failed');sessionConnected=true;votes=new Map(data.votes);follows=new Map(data.follows);render()}catch(err){if(e===epoch&&err.status!==401)status('GitHub sign-in unavailable. Please try again.')}finally{accountChecking=false;updateAccount()}}
-async function signOut(){if(busy||!connected())return;busy=true;updateAccount();try{await sessionApi('/logout',{method:'POST',body:'{}'});disconnect();status('Signed out.')}catch{status('Could not end the server session. Try signing out again.')}finally{busy=false;render()}}
-async function save(payload,apply){if(!connected()){status('Sign in to save feedback.');return}if(busy)return;const e=epoch;busy=true;render();try{await sessionApi('/feedback',{method:'POST',body:JSON.stringify(payload)});if(e===epoch){apply();status('Feedback saved privately.')}}catch(err){if(e===epoch){if(err.status===401)disconnect();status('Feedback not saved: '+err.message)}}finally{busy=false;render()}}
-function vote(p,v){const id=pid(p.id),next=votes.get(id)===v?0:v;save({type:'astro-feedback-v1',arxiv_id:id,vote:next},()=>votes.set(id,next))}
-function follow(a){const id=key(a),next=!follows.get(id);save({type:'astro-follow-v1',author:a,follow:next},()=>follows.set(id,next))}
+async function restoreSession(){
+  if(!authBase()){accountChecking=false;updateAccount();return;}
+  const e=epoch;
+  try{
+    const data=await sessionApi('/session');
+    if(e!==epoch)return;
+    if(!data.connected||key(data.login)!==key(cfg.owner))throw Error('Owner session verification failed');
+    sessionConnected=true;
+    votes=new Map(data.votes);
+    follows=new Map(data.follows);
+    updateAccount();
+    syncOwnerControls();
+  }catch(err){if(e===epoch&&err.status!==401)status('GitHub sign-in unavailable. Please try again.')}
+  finally{accountChecking=false;updateAccount()}
+}
+async function signOut(){if(busy||!connected())return;busy=true;updateAccount();try{await sessionApi('/logout',{method:'POST',body:'{}'});disconnect();status('Signed out.')}catch{status('Could not end the server session. Try signing out again.')}finally{busy=false;updateAccount()}}
+
+function syncVoteButtons(id){
+  const v=votes.get(id)||0;
+  for(const b of document.querySelectorAll('button[data-vote-id]')){
+    if(b.dataset.voteId!==id)continue;
+    b.setAttribute('aria-pressed',String(Number(b.dataset.voteVal)===v));
+  }
+}
+function syncAuthorButtons(aid){
+  const on=!!follows.get(aid);
+  for(const b of document.querySelectorAll('button[data-author-key]')){
+    if(b.dataset.authorKey!==aid)continue;
+    b.setAttribute('aria-pressed',String(on));
+    b.textContent=(on?'✓ ':'+ ')+b.dataset.authorName;
+  }
+}
+function buildOwnerActions(p){
+  const actions=node('div',null,'owner-actions'),id=pid(p.id),v=votes.get(id)||0;
+  const up=button('Like',v===1,()=>vote(p,1)),down=button('Dislike',v===-1,()=>vote(p,-1));
+  up.className=down.className='tab';
+  up.dataset.voteId=down.dataset.voteId=id;
+  up.dataset.voteVal='1';down.dataset.voteVal='-1';
+  actions.append(up,down);
+  const authors=node('details',null,'follow');authors.append(node('summary','Follow or unfollow authors'));const names=node('div',null,'actions');
+  for(const name of p.authors||[]){
+    const aid=key(name),on=!!follows.get(aid);
+    const b=button((on?'✓ ':'+ ')+name,on,()=>follow(name));
+    b.className='tab author';b.dataset.authorKey=aid;b.dataset.authorName=name;
+    names.append(b);
+  }
+  authors.append(names);actions.append(authors);
+  return actions;
+}
+function syncOwnerControls(){
+  const cards=document.querySelectorAll('#papers article');
+  if(!cards.length)return;
+  if(!connected()){
+    for(const card of cards)card.querySelector('.owner-actions')?.remove();
+    return;
+  }
+  const byId=new Map((current?.papers||[]).map(p=>[pid(p.id),p]));
+  for(const card of cards){
+    const id=card.id.replace(/^paper-/,'');
+    const existing=card.querySelector('.owner-actions');
+    if(existing){
+      syncVoteButtons(id);
+      for(const b of existing.querySelectorAll('button[data-author-key]'))syncAuthorButtons(b.dataset.authorKey);
+    }else{
+      const p=byId.get(id);
+      if(p)card.append(buildOwnerActions(p));
+    }
+  }
+}
+function enqueueFeedback(payload,onError){
+  const e=epoch;
+  pendingWrites++;
+  status('Saving feedback…');
+  feedbackQueue=feedbackQueue.then(async()=>{
+    if(e!==epoch||!connected())return;
+    try{
+      await sessionApi('/feedback',{method:'POST',body:JSON.stringify(payload)});
+    }catch(err){
+      if(e===epoch){
+        if(err.status===401)disconnect();
+        else onError();
+        status('Feedback not saved: '+err.message);
+      }
+      return;
+    }finally{
+      if(e===epoch)pendingWrites=Math.max(0,pendingWrites-1);
+    }
+    if(e===epoch&&pendingWrites===0)status('Feedback saved privately.');
+  });
+}
+function vote(p,v){
+  if(!connected()){status('Sign in to save feedback.');return}
+  const id=pid(p.id),prev=votes.get(id)||0,next=prev===v?0:v;
+  const seq=(voteSeq.get(id)||0)+1;voteSeq.set(id,seq);
+  votes.set(id,next);
+  syncVoteButtons(id);
+  enqueueFeedback({type:'astro-feedback-v1',arxiv_id:id,vote:next},()=>{
+    if(voteSeq.get(id)===seq){votes.set(id,prev);syncVoteButtons(id)}
+  });
+}
+function follow(a){
+  if(!connected()){status('Sign in to save feedback.');return}
+  const aid=key(a),prev=!!follows.get(aid),next=!prev;
+  const seq=(followSeq.get(aid)||0)+1;followSeq.set(aid,seq);
+  follows.set(aid,next);
+  syncAuthorButtons(aid);
+  enqueueFeedback({type:'astro-follow-v1',author:a,follow:next},()=>{
+    if(followSeq.get(aid)===seq){follows.set(aid,prev);syncAuthorButtons(aid)}
+  });
+}
+
 const ARCHIVE='https://raw.githubusercontent.com/Hoptune/astro-ph-digest/deepseek-reports/deepseek/';
 const PROVIDERS={'deepseek-flash':'DeepSeek Flash','deepseek-v4-pro':'DeepSeek V4 Pro'};
 const dailyRoot='https://raw.githubusercontent.com/Hoptune/astro-ph-digest/main/daily/';
@@ -75,7 +194,7 @@ async function dailyJSON(name){
 }
 let dailyDates=[],gptDates=[],deepseekReports=[],loadEpoch=0,archiveUnavailable=false,archiveReady=false,reportLoading=false,reportLoadFailed=false;
 function validReportDate(d){return typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)}
-function reportEntries(d){const entries=[];if(gptDates.includes(d))entries.push({date:d,key:'gpt',label:'ChatGPT'});if(dailyDates.includes(d))entries.push({date:d,key:'daily',label:'arXiv · automatic'});const seen=new Set();for(const r of deepseekReports.filter(r=>r.date===d).sort((a,b)=>b.run_id-a.run_id)){if(seen.has(r.model))continue;seen.add(r.model);entries.push({...r,key:'deepseek:'+r.run_id,label:PROVIDERS[r.model]+(r.scope==='legacy-extended'?' · Legacy coverage':'')})}return entries}
+function reportEntries(d){const entries=[];if(gptDates.includes(d))entries.push({date:d,key:'gpt',label:canonicalLabel(d)});if(dailyDates.includes(d))entries.push({date:d,key:'daily',label:'arXiv · automatic'});const seen=new Set();for(const r of deepseekReports.filter(r=>r.date===d).sort((a,b)=>b.run_id-a.run_id)){if(seen.has(r.model))continue;seen.add(r.model);entries.push({...r,key:'deepseek:'+r.run_id,label:PROVIDERS[r.model]+(r.scope==='legacy-extended'?' · Legacy coverage':'')})}return entries}
 function selectedEntry(){return reportEntries($('date').value).find(r=>r.key===$('provider').value)}
 function rebuildSelectors(preferredDate=$('date').value,preferredProvider=$('provider').value){
   dates=[...new Set([...gptDates,...dailyDates,...deepseekReports.map(r=>r.date)])].sort().reverse();
@@ -101,7 +220,7 @@ async function refreshArchive(){
   archiveReady=true;
   if(before!==$('date').value+'|'+$('provider').value||(!current&&selectedEntry()&&!reportLoading))await load();
   else if(!dates.length)render();
-  $('archive-status').textContent=archiveUnavailable?'DeepSeek archive temporarily unavailable; GPT reports remain available.':'';
+  $('archive-status').textContent=archiveUnavailable?'DeepSeek archive temporarily unavailable; canonical reports remain available.':'';
 }
 async function getReport(entry){
   if(!entry)throw Error('No report selected');
@@ -110,6 +229,11 @@ async function getReport(entry){
     const url=entry.key==='gpt'?'reports/'+encodeURIComponent(entry.date)+'.json':ARCHIVE+entry.date+'/'+entry.model+'/'+entry.run_id+'.json';
     const r=entry.key==='daily'?await dailyJSON(entry.date+'.json'):await json(url);
     if(r.date!==entry.date||!Array.isArray(r.papers)||(entry.key==='daily'&&r.provider!=='arxiv'||entry.key.startsWith('deepseek:')&&(r.provider!=='deepseek'||r.model!==entry.model||r.run_id!==entry.run_id)))throw Error('Report identity mismatch');
+    if(entry.key==='gpt'&&r.provider==='antigravity'){
+      canonicalProviders.set(entry.date,'antigravity');
+      const opt=$('provider')?.querySelector('option[value="gpt"]');
+      if(opt&&$('date').value===entry.date)opt.textContent='Antigravity';
+    }
     cache.set(id,r);
   }
   return cache.get(id);
@@ -125,7 +249,7 @@ async function viewArchivedRun(id){
   likedOnly=false;$('liked').setAttribute('aria-pressed','false');$('search').value='';area='';
   closeGeneration();rebuildSelectors(entry.date,'deepseek:'+id);await load();$('summary').scrollIntoView({block:'start'});
 }
-function button(text,active,fn){const b=node('button',text);b.setAttribute('aria-pressed',String(active));b.disabled=busy;b.onclick=fn;return b}
+function button(text,active,fn){const b=node('button',text);b.type='button';b.setAttribute('aria-pressed',String(active));b.onclick=fn;return b}
 function renderPaperMath(root){
   if(typeof window.renderMathInElement!=='function')return;
   try{
@@ -161,7 +285,7 @@ function renderSummary(s,items){
   const papers=current.papers||[],d=node('div',null,'indent');
   block.append(node('h2','Executive summary'));
   const counts=SECTIONS.map(g=>[g,papers.filter(p=>p.section===g).length]).filter(([,n])=>n).map(([g,n])=>n+' '+g);
-  d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'));if(current.provider==='deepseek'){const label=(PROVIDERS[current.model]||'DeepSeek')+(current.coverage?.scope==='legacy-extended'?' · Legacy wider coverage':'');d.append(node('p',label,'meta'));if(Number.isSafeInteger(current.run_id))d.append(extLink('Original workflow run','https://github.com/Hoptune/astro-ph-digest/actions/runs/'+current.run_id,'meta'))}else d.append(node('p',current.provider==='arxiv'?'arXiv · automatic':'ChatGPT','meta'));
+  d.append(node('p',fmtDate(current.date),'summary-date'),node('p',papers.length+' papers · '+counts.join(' · '),'meta'));if(current.provider==='deepseek'){const label=(PROVIDERS[current.model]||'DeepSeek')+(current.coverage?.scope==='legacy-extended'?' · Legacy wider coverage':'');d.append(node('p',label,'meta'));if(Number.isSafeInteger(current.run_id))d.append(extLink('Original workflow run','https://github.com/Hoptune/astro-ph-digest/actions/runs/'+current.run_id,'meta'))}else d.append(node('p',current.provider==='arxiv'?'arXiv · automatic':canonicalLabel(current.date,current),'meta'));
   if(typeof current.summary==='string'&&current.summary.trim())d.append(node('p',current.summary,'summary-text'));
   const highlights=Array.isArray(current.highlights)?current.highlights:[];
   const byId=new Map(papers.map(p=>[pid(p.id),p]));
@@ -202,24 +326,20 @@ function renderCard(p){
   const m=node('p',meta.join(' · '),'paper-meta');card.append(m);
   const links=node('p',null,'paper-links');links.append(extLink('arXiv',absUrl(p.id)),extLink('PDF',pdfUrl(p.id)));card.append(links);
   const abstract=node('details',null,'paper-abstract');const original=typeof p.abstract==='string'&&p.abstract.trim();abstract.append(node('summary','Original abstract (arXiv)'));
-  if(original){abstract.append(node('p',p.abstract,'abstract-text'));const abstractKey=(p._date||current?.date)+'|'+(p._provider||current?.model||'gpt')+'|'+p.id;abstract.open=expandedAbstracts.has(abstractKey);abstract.addEventListener('toggle',()=>{if(abstract.open)expandedAbstracts.add(abstractKey);else expandedAbstracts.delete(abstractKey)})}
+  if(original){abstract.append(node('p',p.abstract,'abstract-text'));const abstractKey=(p._date||current?.date)+'|'+(p._provider||current?.model||current?.provider||'gpt')+'|'+p.id;abstract.open=expandedAbstracts.has(abstractKey);abstract.addEventListener('toggle',()=>{if(abstract.open)expandedAbstracts.add(abstractKey);else expandedAbstracts.delete(abstractKey)})}
   else abstract.append(node('p','Abstract unavailable in this listing.','muted'),extLink('Read the original abstract on arXiv',absUrl(p.id)));
   card.append(abstract);
   if(typeof p.narrative==='string'&&p.narrative.trim()){const story=node('div',null,'paper-story');for(const paragraph of p.narrative.trim().split(/\n\s*\n/))if(paragraph.trim())story.append(node('p',paragraph.trim()));card.append(story)}
   else{const dl=node('dl',null,'fields');for(const [k,l] of [['summary','Summary'],['methods','Methods'],['findings','Findings'],['limitations','Limitations'],['relevance','Relevance']])if(p[k])dl.append(node('dt',l),node('dd',p[k]));if(dl.childElementCount)card.append(dl)}
   if(typeof p.arxiv_comments==='string'&&p.arxiv_comments.trim())card.append(node('p','Comments: '+p.arxiv_comments,'muted evidence arxiv-comments'));
-  if(connected()){const actions=node('div',null,'owner-actions'),v=votes.get(pid(p.id));
-    const up=button('Like',v===1,()=>vote(p,1)),down=button('Dislike',v===-1,()=>vote(p,-1));up.className=down.className='tab';actions.append(up,down);
-    const authors=node('details',null,'follow');authors.append(node('summary','Follow or unfollow authors'));const names=node('div',null,'actions');
-    for(const name of p.authors||[]){const b=button((follows.get(key(name))?'✓ ':'+ ')+name,!!follows.get(key(name)),()=>follow(name));b.className='tab author';names.append(b)}
-    authors.append(names);actions.append(authors);card.append(actions)}
+  if(connected())card.append(buildOwnerActions(p));
   return card;
 }
 function render(){
   updateAccount();
   const s=$('summary'),out=$('papers');s.replaceChildren();out.replaceChildren();
   if(!current&&!likedOnly){$('section-tabs').replaceChildren();const empty=node('div',null,'archive-empty');empty.setAttribute('role','status');if(!archiveReady||reportLoading){empty.append(node('p','Loading digests…','meta'))}else if(reportLoadFailed){empty.append(node('p','Unable to load the selected digest.','meta'))}else if(archiveUnavailable){empty.append(node('p','Digest archive temporarily unavailable.','meta'))}else{empty.append(node('h2','No digests available yet.'),node('p','New research digests will appear here once published.','meta'))}s.append(empty);return}
-  let items=likedOnly?[...cache.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||Number(a.provider!=='deepseek')-Number(b.provider!=='deepseek')||(a.run_id||0)-(b.run_id||0)).flatMap(r=>(r.papers||[]).map(p=>({...p,_date:r.date,_provider:r.provider==='deepseek'?(PROVIDERS[r.model]||'DeepSeek'):r.provider==='arxiv'?'arXiv':'ChatGPT'}))).filter(p=>votes.get(pid(p.id))===1):current.papers||[];
+  let items=likedOnly?[...cache.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date))||Number(a.provider!=='deepseek')-Number(b.provider!=='deepseek')||(a.run_id||0)-(b.run_id||0)).flatMap(r=>(r.papers||[]).map(p=>({...p,_date:r.date,_provider:r.provider==='deepseek'?(PROVIDERS[r.model]||'DeepSeek'):r.provider==='arxiv'?'arXiv':canonicalLabel(r.date,r)}))).filter(p=>votes.get(pid(p.id))===1):current.papers||[];
   items=[...new Map(items.map(p=>[pid(p.id),p])).values()];
   renderSummary(s,items);renderPaperMath(s);
   const q=$('search').value.trim().toLowerCase();
@@ -231,6 +351,17 @@ function render(){
     for(const p of items){const card=renderCard(p);list.append(card);renderPaperMath(card)}
   }
   if(!items.length)out.append(node('p',q||area?'No papers match these filters.':'No papers to show.','empty'));
+}
+async function loadBatched(entries,concurrency=6){
+  const queue=entries.slice(),errors=[];
+  const workers=Array.from({length:Math.min(concurrency,queue.length)},async()=>{
+    while(queue.length){
+      const entry=queue.shift();
+      try{await getReport(entry)}catch(e){errors.push(e)}
+    }
+  });
+  await Promise.all(workers);
+  return errors;
 }
 document.addEventListener('keydown',e=>{if(!$('report-controls').hidden&&e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement?.tagName||'')){e.preventDefault();$('search').focus()}});
 function updateGenerationSubmit(){
@@ -263,6 +394,6 @@ $('generation-panel').addEventListener('click',event=>{
 });
 $('generation-form').onsubmit=startDeepseek;
 $('deepseek-refresh').onclick=refreshDeepseek;
-$('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';rebuildSelectors($('date').value,$('provider').value==='daily'?'gpt':$('provider').value);load()};$('provider').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';load()};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){try{await Promise.all(dates.flatMap(reportEntries).map(getReport))}catch(e){status('Some archive entries could not be loaded: '+e.message)}}render()};
-(async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}gptDates=(await json('reports/index.json')).dates.filter(validReportDate).sort().reverse();try{dailyDates=(await dailyJSON('index.json')).dates.filter(validReportDate)}catch{status('Automatic feed unavailable. Showing archived reviews.')}
+$('account-button').onclick=()=>{if(!connected()){if(authBase())location.assign(authBase()+'/login');return}const out=$('disconnect');out.hidden=!out.hidden;$('account-button').setAttribute('aria-expanded',String(!out.hidden));if(!out.hidden)out.focus()};$('disconnect').onclick=()=>signOut();$('search').oninput=render;$('date').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';rebuildSelectors($('date').value,$('provider').value==='daily'?'gpt':$('provider').value);load()};$('provider').onchange=()=>{likedOnly=false;$('liked').setAttribute('aria-pressed','false');area='';load()};$('liked').onclick=async()=>{if(!connected()){status('Connect as owner to view saved likes.');return}likedOnly=!likedOnly;$('liked').setAttribute('aria-pressed',String(likedOnly));if(likedOnly){status('Loading liked papers…');const errors=await loadBatched(dates.flatMap(reportEntries),6);status(errors.length?'Some archive entries could not be loaded: '+errors[0].message:'')}render()};
+(async()=>{try{cfg=await json('config.json');updateAccount();const authResult=new URL(location.href).searchParams.get('auth');if(authResult){const clean=new URL(location.href);clean.searchParams.delete('auth');history.replaceState(null,'',clean);if(authResult==='failed')status('GitHub sign-in failed. Check app installation or try again.')}const idx=await json('reports/index.json');gptDates=(idx.dates||[]).filter(validReportDate).sort().reverse();if(idx.providers&&typeof idx.providers==='object')for(const [d,p] of Object.entries(idx.providers))if(validReportDate(d)&&typeof p==='string')canonicalProviders.set(d,p);try{dailyDates=(await dailyJSON('index.json')).dates.filter(validReportDate)}catch{status('Automatic feed unavailable. Showing archived reviews.')}
 rebuildSelectors([...gptDates,...dailyDates].sort().pop(),'gpt');await load();await refreshArchive();if(!current&&!reportLoading&&!reportLoadFailed&&selectedEntry())await load();await restoreSession()}catch(e){accountChecking=false;archiveReady=true;archiveUnavailable=true;render();status('Could not load portal: '+e.message)}})();

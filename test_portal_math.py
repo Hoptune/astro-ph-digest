@@ -170,6 +170,46 @@ def main():
             expect(page.locator("#deepseek-runs")).to_contain_text("Running")
             page.locator("#generation-close").click()
             assert len(dispatches)==1
+            # Verify optimistic in-place feedback: zero DOM rebuild, follow drawer stays open, and error rolls back.
+            feedback_calls=[]
+            fail_next_feedback=[False]
+            def mock_feedback(route):
+                headers={"Access-Control-Allow-Origin":f"http://127.0.0.1:{server.server_port}","Access-Control-Allow-Credentials":"true","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type"}
+                if route.request.method=="OPTIONS":
+                    route.fulfill(status=204,headers=headers)
+                    return
+                body=route.request.post_data_json
+                feedback_calls.append(body)
+                if fail_next_feedback[0]:
+                    fail_next_feedback[0]=False
+                    route.fulfill(status=502,headers=headers,json={"error":"Simulated failure"})
+                else:
+                    route.fulfill(status=200,headers=headers,json={"ok":True})
+            page.route("https://auth.zwshao.com/feedback",mock_feedback)
+            first_card=page.locator("#papers article").first
+            page.evaluate("() => { document.querySelector('#papers article').dataset.sameNode = 'yes'; }")
+            follow_drawer=first_card.locator("details.follow")
+            follow_drawer.locator("summary").click()
+            expect(follow_drawer).to_have_attribute("open","")
+            like_btn=first_card.get_by_role("button",name="Like",exact=True)
+            like_btn.click()
+            expect(like_btn).to_have_attribute("aria-pressed","true")
+            # Card node was NOT destroyed/rebuilt and follow drawer stayed open!
+            assert first_card.get_attribute("data-same-node")=="yes"
+            expect(follow_drawer).to_have_attribute("open","")
+            author_btn=follow_drawer.locator("button.author").first
+            author_btn.click()
+            expect(author_btn).to_have_attribute("aria-pressed","true")
+            expect(follow_drawer).to_have_attribute("open","")
+            expect(page.locator("#status")).to_have_text("Feedback saved privately.",timeout=10000)
+            assert len(feedback_calls)==2
+            # Error rollback reverts button without rebuilding DOM.
+            fail_next_feedback[0]=True
+            like_btn.click()
+            expect(page.locator("#status")).to_contain_text("Feedback not saved",timeout=10000)
+            expect(like_btn).to_have_attribute("aria-pressed","true")
+            assert first_card.get_attribute("data-same-node")=="yes"
+            print("Optimistic in-place feedback, drawer persistence and rollback verified")
             page.locator("#account-button").click()
             expect(page.locator(".owner-panel")).to_have_count(0)
             expect(page.locator("#token")).to_have_count(0)
@@ -185,6 +225,12 @@ def main():
             expect(page.locator("#account-button")).to_have_text("Sign in with GitHub",timeout=20000)
             expect(page.locator(".owner-actions")).to_have_count(0)
             print("Account status, session restoration and signed-out controls verified with mock API")
+            # Antigravity canonical provider label check.
+            page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-12-25"],"providers":{"2026-12-25":"antigravity"}}))
+            page.route("**/reports/2026-12-25.json",lambda route:route.fulfill(json={"date":"2026-12-25","provider":"antigravity","summary":"Antigravity digest summary","highlights":[],"papers":[{"id":"2612.00002","title":"Antigravity paper","authors":["A. Author"],"abstract":"Test abstract","narrative":"Test brief","score":8.5,"section":"Cosmology & Galaxies"}]}))
+            page.reload(wait_until="load")
+            expect(page.locator("#provider option[value=gpt]")).to_have_text("Antigravity")
+            expect(page.locator("#summary")).to_contain_text("Antigravity")
             # Empty indexes: public readers see no disabled filters; owners can still generate.
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[]}))

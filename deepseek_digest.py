@@ -18,6 +18,7 @@ EVIDENCE = "Based on the arXiv abstract; full text not independently reviewed."
 CATEGORIES = {"astro-ph", *("astro-ph." + c for c in ("CO", "GA", "SR", "HE", "EP", "IM"))}
 ID = re.compile(r"(?:\d{4}\.\d{4,5}|[a-z][a-z0-9-]*(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?$")
 SPEC_PATH=Path(__file__).resolve().with_name("PROJECT_SPEC.md")
+EDITORIAL_VERSION = "2.0"
 def editorial_contract():
     text=SPEC_PATH.read_text(encoding="utf-8")
     start="<!-- BEGIN SHARED EDITORIAL CONTRACT -->"
@@ -25,7 +26,7 @@ def editorial_contract():
     if text.count(start)!=1 or text.count(end)!=1:
         raise ValueError("Missing or ambiguous editorial contract")
     contract=text.split(start,1)[1].split(end,1)[0].strip()
-    if not contract.startswith("Editorial contract version: 1.0"):
+    if not contract.startswith(f"Editorial contract version: {EDITORIAL_VERSION}"):
         raise ValueError("Unsupported editorial contract version")
     return contract
 def contract_hash():
@@ -124,28 +125,6 @@ def call_api(model,key,task,data):
     raise ProviderFailure("retry-exhausted")
 
 
-BATCH_TASK = """Screen EVERY record. Return JSON {"decisions":[{"id":"exact input ID","include":false},{"id":"exact input ID","include":true,"section":"one allowed section","topics":["topic"],"topic_score":8,"novelty_score":8,"usefulness_score":8,"narrative":"scientific brief"}]}. Exactly one decision per input ID; include all materially relevant work, no fixed quota. Allowed sections: """+", ".join(SECTIONS)
-def merge_decisions(rows, answer):
-    decisions = answer["decisions"]
-    require(isinstance(decisions,list) and len(decisions)==len(rows),"Incomplete screening decisions")
-    lookup = {p["id"]:p for p in rows}
-    seen=set()
-    selected=[]
-    for d in decisions:
-        i=d["id"]
-        require(i in lookup and i not in seen and type(d["include"]) is bool,"Invalid screening decision")
-        seen.add(i)
-        if not d["include"]:
-            continue
-        require(d["section"] in SECTIONS,"Invalid paper section")
-        require(isinstance(d["topics"],list) and d["topics"] and all(isinstance(t,str) and t.strip() for t in d["topics"]),"Invalid topics")
-        require(isinstance(d["narrative"],str) and len(d["narrative"].split())>=30,"Missing scientific narrative")
-        scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
-        require(all(type(v) in (int,float) and math.isfinite(v) and 0<=v<=10 for v in scores.values()),"Invalid editorial score")
-        p=lookup[i]
-        selected.append({k:p[k] for k in ("id","title","authors","abstract","kind","source")}|{"arxiv_comments":p.get("arxiv_comments")}|scores|{"section":d["section"],"topics":d["topics"],"narrative":d["narrative"],"summary":d["narrative"],"evidence_level":EVIDENCE+(" Revision differences not independently reviewed." if p["kind"]=="replacement" else ""),"score":round(.6*scores["topic_score"]+.1*scores["novelty_score"]+.1*scores["usefulness_score"]+1,2)})
-    return selected
-
 def validate_highlights(value,papers):
     highlights=value["highlights"]
     require(isinstance(highlights,list) and (0<len(highlights)<=6 if papers else not highlights),"Invalid highlight count")
@@ -215,7 +194,14 @@ def checkpoint_payload(task,data,result):
     if task.startswith("STAGE 2"):
         lookup={p["id"]:p for p in result}
         fields=("section","topics","topic_score","novelty_score","usefulness_score")
-        return {"decisions":[{"id":p["id"],"include":p["id"] in lookup}|({k:lookup[p["id"]][k] for k in fields} if p["id"] in lookup else {}) for p in data]}
+        def entry(pid):
+            if pid not in lookup:
+                return {"id":pid,"include":False}
+            row={"id":pid,"include":True}|{k:lookup[pid][k] for k in fields}
+            if "accessibility_score" in lookup[pid]:
+                row["accessibility_score"]=lookup[pid]["accessibility_score"]
+            return row
+        return {"decisions":[entry(p["id"]) for p in data]}
     if task.startswith("STAGE 3"):
         return {"narratives":[{k:p[k] for k in ("id","narrative","depth_note")} for p in result]}
     if task.startswith("STAGE 4"):
@@ -259,18 +245,6 @@ def validated_response(ask,task,data,validate,label):
             correction="\nVALIDATION REPAIR: Previous response failed "+code+target+". "+REPAIR_HINTS[code]+" Return the entire corrected batch, not only the failed entry. Preserve the original evidence and fixed IDs."
     raise ProviderFailure(label+":retry-exhausted")
 
-def screen_chunk(rows,ask,start):
-    label=f"records-{start+1}-{start+len(rows)}"
-    data=[{k:p[k] for k in ("id","title","abstract","subjects","kind")} for p in rows]
-    try:
-        return validated_response(ask,BATCH_TASK,data,lambda answer:merge_decisions(rows,answer),label)
-    except ProviderFailure as e:
-        if not e.retryable or len(rows)==1:
-            raise
-        middle=len(rows)//2
-        print(f"{label}: splitting into {middle} and {len(rows)-middle} records after validation failure",flush=True)
-        return screen_chunk(rows[:middle],ask,start)+screen_chunk(rows[middle:],ask,start+middle)
-
 def select_scope(rows, historical=False):
     """Always screen only aggregate astro-ph new and cross-listed records."""
     result = []
@@ -287,8 +261,8 @@ def select_scope(rows, historical=False):
         result.append(p)
     return result
 
-SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"rationale":"one concise evidence-based sentence"}]}. For exclusions also return all scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
-RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8}]}. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
+SCREEN_TASK = """STAGE 1 SCREEN. For EVERY input ID, return JSON {"screening":[{"id":"exact ID","include":true,"topic_score":8,"novelty_score":7,"usefulness_score":8,"accessibility_score":8,"rationale":"one concise evidence-based sentence"}]}. Include accessibility_score (0–10) for broad-interest out-of-core candidates (optional otherwise). For exclusions also return all core scores and rationale. Do not write narratives. Use absolute rubric, not batch-relative scores."""
+RANK_TASK = """STAGE 2 GLOBAL CALIBRATION. Review ALL screened records together, including initial exclusions; reassess borderline decisions and broad-astronomy standouts using the actual abstract and rubric. Return JSON {"decisions":[{"id":"exact ID","include":false},{"id":"exact ID","include":true,"section":"exact allowed section","topics":["topic"],"topic_score":8,"novelty_score":7,"usefulness_score":8,"accessibility_score":8}]}. Include accessibility_score (0–10) for broad-astronomy standouts outside core topics. Exactly one decision per input ID. No narrative. No quota. Use absolute rubric."""
 FEATURED_FRACTION = 0.05
 
 def featured_count(n):
@@ -303,8 +277,21 @@ WRITE_TASK = """STAGE 3 WRITE. Apply the shared Stage 3 scientific narrative tem
 HIGHLIGHT_TASK = """STAGE 4 HIGHLIGHTS. Return JSON {"highlights":[{"text":"5–15 word focused scientific highlight","paper_ids":["exact selected ID"]}]}. Normally 3–6 highlights, fewer if warranted. Use short topical phrases, not mini abstracts. No IDs in highlight text; no extra commentary."""
 def score_values(d):
     scores={k:d[k] for k in ("topic_score","novelty_score","usefulness_score")}
+    if d.get("accessibility_score") is not None:
+        scores["accessibility_score"]=d["accessibility_score"]
     require(all(type(v) in (int,float) and math.isfinite(v) and 0<=v<=10 for v in scores.values()),"Invalid editorial score")
     return scores
+
+def compute_score(scores, author_score=5.0, embedding_score=None):
+    t=float(scores["topic_score"])
+    n=float(scores["novelty_score"])
+    u=float(scores["usefulness_score"])
+    e=t if embedding_score is None else float(embedding_score)
+    core=0.35*t+0.25*e+0.20*float(author_score)+0.10*n+0.10*u
+    if "accessibility_score" in scores and n>=8:
+        cross=0.55*n+0.25*float(scores["accessibility_score"])+0.20*float(author_score)
+        return round(max(core,cross),2)
+    return round(core,2)
 
 def exact_entries(value,field,rows):
     entries=value[field]
@@ -414,7 +401,7 @@ def global_rank(rows,answer):
         require(d["section"] in SECTIONS,"Invalid section")
         require(isinstance(d["topics"],list) and d["topics"] and all(isinstance(t,str) and t.strip() for t in d["topics"]),"Invalid topics")
         s=score_values(d)
-        papers.append({k:p[k] for k in ("id","title","authors","abstract","source","kind")}|{"arxiv_comments":p.get("arxiv_comments")}|s|{"section":d["section"],"topics":d["topics"],"score":round(.6*s["topic_score"]+.1*s["novelty_score"]+.1*s["usefulness_score"]+1,2)})
+        papers.append({k:p[k] for k in ("id","title","authors","abstract","source","kind")}|{"arxiv_comments":p.get("arxiv_comments")}|s|{"section":d["section"],"topics":d["topics"],"score":compute_score(s)})
     papers.sort(key=lambda p:(-p["score"],canonical(p["id"])))
     n_featured=featured_count(len(papers))
     for i,p in enumerate(papers):
@@ -504,7 +491,7 @@ def generate(root,date,model,ask,checkpoint_path=None):
     print("Editorial diagnostics: "+json.dumps(diagnostics,sort_keys=True),flush=True)
     highlights=checkpointed_response(ask,HIGHLIGHT_TASK,[{k:p[k] for k in ("id","title","narrative","score")} for p in selected],lambda answer:concise_highlights(answer,selected),"highlights",checkpoint) if selected else []
     limitation=m.get("coverage_limitation","") if historical else ""
-    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":"1.0","editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"featured_fraction":FEATURED_FRACTION,"featured_count":featured_count(len(selected)),"deepseek_stage_settings":{stage:stage_api_settings(task) for stage,task in (("screening",SCREEN_TASK),("ranking",RANK_TASK),("writing",WRITE_TASK),("highlights",HIGHLIGHT_TASK))},"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric; 60% topic, 10% novelty, 10% usefulness, 20% neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:featured_count(len(selected))]],"papers":selected}
+    return {"date":date,"source":"https://arxiv.org/list/astro-ph/"+("recent" if historical else "new"),"provider":"deepseek","model":model,"alternative":True,"coverage":{"scope":scope,"collected_records":len(all_rows),"excluded_by_scope":len(all_rows)-len(rows),"mode":"historical-recent" if historical else "archived-announcement","limitation":limitation,"screened_records":len(rows),"collection_scope":"astro-ph-only","editorial_version":EDITORIAL_VERSION,"editorial_sha256":contract_hash(),"editorial_diagnostics":diagnostics,"featured_fraction":FEATURED_FRACTION,"featured_count":featured_count(len(selected)),"deepseek_stage_settings":{stage:stage_api_settings(task) for stage,task in (("screening",SCREEN_TASK),("ranking",RANK_TASK),("writing",WRITE_TASK),("highlights",HIGHLIGHT_TASK))},"method":"Verified official abstracts; complete screening, global calibration, tiered writing and concise linked highlights. No full-text review."},"summary":f"{len(rows)} of {len(all_rows)} collected records screened; {len(selected)} relevant papers selected."+((" "+limitation) if historical else ""),"highlights":highlights,"ranking_method":"Shared editorial rubric v2.0 (core + uncapped cross-field parity); neutral author prior; no numerical embeddings or private feedback supplied.","top_recommendations":[p["id"] for p in selected[:featured_count(len(selected))]],"papers":selected}
 
 def main():
     parser=argparse.ArgumentParser()

@@ -50,7 +50,57 @@ async function assertOwner(env,token){
 const issue=env=>"/repos/"+env.FEEDBACK_REPO+"/issues/"+env.FEEDBACK_ISSUE+"/comments";
 export function normalizeEvent(x){if(!x||typeof x!=="object")return null;if(x.type==="astro-feedback-v1"&&validId(x.arxiv_id)&&Number.isInteger(x.vote)&&[-1,0,1].includes(x.vote))return {type:x.type,arxiv_id:pid(x.arxiv_id),vote:x.vote};if(x.type==="astro-follow-v1"&&typeof x.author==="string"&&x.author.trim().length>0&&x.author.length<=300&&typeof x.follow==="boolean")return {type:x.type,author:x.author.trim(),follow:x.follow};return null}
 export function foldFeedback(comments,owner){const votes=new Map(),follows=new Map();for(const c of comments){if(key(c.user?.login||"")!==key(owner))continue;let x;try{x=normalizeEvent(JSON.parse(c.body))}catch{continue}if(!x)continue;if(x.type==="astro-feedback-v1")votes.set(x.arxiv_id,x.vote);else follows.set(key(x.author),x.follow)}return {votes:[...votes],follows:[...follows]}}
-async function readFeedback(env,token){const comments=[];for(let page=1;page<=1000;page++){const rows=await github(token,issue(env)+"?per_page=100&page="+page);if(!Array.isArray(rows))throw new HttpError(502,"Invalid feedback response");comments.push(...rows);if(rows.length<100)return foldFeedback(comments,env.OWNER)}throw new HttpError(502,"Feedback log too large")}
+async function readFeedbackGitHub(env,token){const comments=[];for(let page=1;page<=1000;page++){const rows=await github(token,issue(env)+"?per_page=100&page="+page);if(!Array.isArray(rows))throw new HttpError(502,"Invalid feedback response");comments.push(...rows);if(rows.length<100)return foldFeedback(comments,env.OWNER)}throw new HttpError(502,"Feedback log too large")}
+function isMissingTableError(e){return /no such table/i.test(String(e?.message||e||""))}
+async function readFeedbackFast(env,token){
+  try{
+    const meta=await env.DB.prepare("SELECT value FROM feedback_meta WHERE key=?").bind("hydrated").first();
+    if(meta?.value==="1"){
+      const [vRes,fRes]=await Promise.all([
+        env.DB.prepare("SELECT arxiv_id, vote FROM feedback_votes").all(),
+        env.DB.prepare("SELECT author_key, follow FROM feedback_follows").all()
+      ]);
+      return {
+        votes:(vRes?.results||[]).map(r=>[r.arxiv_id,Number(r.vote)]),
+        follows:(fRes?.results||[]).map(r=>[r.author_key,Boolean(r.follow)])
+      };
+    }
+    const folded=await readFeedbackGitHub(env,token);
+    const ts=now();
+    const ops=[];
+    for(const [id,vote] of folded.votes){
+      ops.push(env.DB.prepare("INSERT INTO feedback_votes (arxiv_id, vote, updated_at) VALUES (?,?,?) ON CONFLICT(arxiv_id) DO UPDATE SET vote=excluded.vote, updated_at=excluded.updated_at").bind(id,vote,ts));
+    }
+    for(const [ak,follow] of folded.follows){
+      ops.push(env.DB.prepare("INSERT INTO feedback_follows (author_key, author_name, follow, updated_at) VALUES (?,?,?,?) ON CONFLICT(author_key) DO UPDATE SET follow=excluded.follow, updated_at=excluded.updated_at").bind(ak,ak,follow?1:0,ts));
+    }
+    ops.push(env.DB.prepare("INSERT INTO feedback_meta (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind("hydrated","1"));
+    await env.DB.batch(ops);
+    return folded;
+  }catch(e){
+    if(isMissingTableError(e))return readFeedbackGitHub(env,token);
+    throw e;
+  }
+}
+async function writeFeedbackD1(env,event){
+  const ts=now();
+  try{
+    if(event.type==="astro-feedback-v1"){
+      await env.DB.prepare("INSERT INTO feedback_votes (arxiv_id, vote, updated_at) VALUES (?,?,?) ON CONFLICT(arxiv_id) DO UPDATE SET vote=excluded.vote, updated_at=excluded.updated_at").bind(event.arxiv_id,event.vote,ts).run();
+    }else{
+      await env.DB.prepare("INSERT INTO feedback_follows (author_key, author_name, follow, updated_at) VALUES (?,?,?,?) ON CONFLICT(author_key) DO UPDATE SET author_name=excluded.author_name, follow=excluded.follow, updated_at=excluded.updated_at").bind(key(event.author),event.author,event.follow?1:0,ts).run();
+    }
+    return true;
+  }catch(e){
+    if(isMissingTableError(e))return false;
+    throw e;
+  }
+}
+async function mirrorFeedbackGitHub(env,token,event){
+  const c=await github(token,issue(env),{method:"POST",body:JSON.stringify({body:JSON.stringify({...event,date:new Date().toISOString()})})});
+  if(key(c.user?.login||"")!==key(env.OWNER))throw new HttpError(502,"Feedback author mismatch");
+  return c;
+}
 async function cleanup(env){await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE expires<=?").bind(now()),env.DB.prepare("DELETE FROM oauth_state WHERE expires<=?").bind(now())])}
 async function start(env,req){await cleanup(env);const state=random(),verifier=random();await env.DB.prepare("INSERT INTO oauth_state (id,verifier,expires) VALUES (?,?,?)").bind(await hash(state),verifier,now()+STATE_AGE).run();const u=new URL("https://github.com/login/oauth/authorize");u.search=new URLSearchParams({client_id:env.GITHUB_CLIENT_ID,redirect_uri:env.AUTH_ORIGIN+"/callback",state,code_challenge:await hash(verifier),code_challenge_method:"S256"});return redirect(env,req,u.href,[setCookie(STATE,state,STATE_AGE)])}
 // Only fixed diagnostic identifiers are exposed. Never return raw exception text,
@@ -66,10 +116,10 @@ async function callback(env,req,url){
     stage="token-exchange";
     const tokens=await exchange(env,{code,redirect_uri:env.AUTH_ORIGIN+"/callback",code_verifier:row.verifier});
     stage="owner-or-repo-check";
-    await assertOwner(env,tokens.access);
+    const login=await assertOwner(env,tokens.access);
     const sid=random(),id=await hash(sid),expires=now()+SESSION_AGE;
     stage="session-encryption";
-    const payload=await seal(env,id,tokens);
+    const payload=await seal(env,id,{...tokens,login});
     stage="session-storage";
     const old=cookie(req,SESSION);if(old)await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await hash(old)).run();
     await env.DB.prepare("INSERT INTO sessions (id,payload,expires) VALUES (?,?,?)").bind(id,payload,expires).run();
@@ -80,7 +130,7 @@ async function callback(env,req,url){
     return new Response("GitHub sign-in failed.\nDiagnostic: "+reason+"\nStart a new attempt at "+env.AUTH_ORIGIN+"/login.\nShare only the diagnostic identifier, not the address bar or credentials.",{status:400,headers:h})
   }
 }
-async function session(env,req){const sid=cookie(req,SESSION);if(!/^[A-Za-z0-9_-]{43}$/.test(sid))throw new HttpError(401,"Sign in required");const id=await hash(sid);let row=await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND expires>?").bind(id,now()).first();if(!row)throw new HttpError(401,"Session expired");let t=await unseal(env,id,row.payload);if(t.accessExpires<=now()+60){const lock=now()+90;const got=await env.DB.prepare("UPDATE sessions SET refresh_lock=? WHERE id=? AND expires>? AND refresh_lock<=? AND payload=? RETURNING id").bind(lock,id,now(),now(),row.payload).first();if(!got)throw new HttpError(409,"Session refreshing; retry");try{t=await exchange(env,{grant_type:"refresh_token",refresh_token:t.refresh});await assertOwner(env,t.access);const saved=await env.DB.prepare("UPDATE sessions SET payload=?,refresh_lock=0 WHERE id=? AND refresh_lock=? RETURNING id").bind(await seal(env,id,t),id,lock).first();if(!saved)throw new HttpError(401,"Session expired")}catch(e){if(e.status===401||e.status===403||e instanceof AuthFailure)await env.DB.prepare("DELETE FROM sessions WHERE id=? AND refresh_lock=?").bind(id,lock).run();else await env.DB.prepare("UPDATE sessions SET refresh_lock=0 WHERE id=? AND refresh_lock=?").bind(id,lock).run();throw e}}return {id,token:t.access}}
+async function session(env,req){const sid=cookie(req,SESSION);if(!/^[A-Za-z0-9_-]{43}$/.test(sid))throw new HttpError(401,"Sign in required");const id=await hash(sid);let row=await env.DB.prepare("SELECT * FROM sessions WHERE id=? AND expires>?").bind(id,now()).first();if(!row)throw new HttpError(401,"Session expired");let t=await unseal(env,id,row.payload);if(t.accessExpires<=now()+60){const lock=now()+90;const got=await env.DB.prepare("UPDATE sessions SET refresh_lock=? WHERE id=? AND expires>? AND refresh_lock<=? AND payload=? RETURNING id").bind(lock,id,now(),now(),row.payload).first();if(!got)throw new HttpError(409,"Session refreshing; retry");try{t=await exchange(env,{grant_type:"refresh_token",refresh_token:t.refresh});const login=await assertOwner(env,t.access);t={...t,login};const saved=await env.DB.prepare("UPDATE sessions SET payload=?,refresh_lock=0 WHERE id=? AND refresh_lock=? RETURNING id").bind(await seal(env,id,t),id,lock).first();if(!saved)throw new HttpError(401,"Session expired")}catch(e){if(e.status===401||e.status===403||e instanceof AuthFailure)await env.DB.prepare("DELETE FROM sessions WHERE id=? AND refresh_lock=?").bind(id,lock).run();else await env.DB.prepare("UPDATE sessions SET refresh_lock=0 WHERE id=? AND refresh_lock=?").bind(id,lock).run();throw e}}return {id,token:t.access,login:t.login||env.OWNER}}
 
 const DIGEST_REPO="Hoptune/astro-ph-digest",DEEPSEEK_WORKFLOW="deepseek-alternative.yml";
 const actionsPath="/repos/"+DIGEST_REPO+"/actions/workflows/"+DEEPSEEK_WORKFLOW;
@@ -148,5 +198,5 @@ async function dispatchDeepseek(env,req,token){
   return {accepted:true,id,url:id?"https://github.com/"+DIGEST_REPO+"/actions/runs/"+id:"https://github.com/"+DIGEST_REPO+"/actions/workflows/"+DEEPSEEK_WORKFLOW};
 }
 
-export async function handle(req,env){const url=new URL(req.url),method=req.method;try{if(url.origin!==env.AUTH_ORIGIN)return json(env,req,{error:"Invalid host"},404);if(url.pathname==="/health"&&method==="GET")return json(env,req,{ok:true});if(url.pathname==="/login"&&method==="GET")return await start(env,req);if(url.pathname==="/callback"&&method==="GET")return await callback(env,req,url);if(req.headers.get("Origin")!==env.PORTAL_ORIGIN)throw new HttpError(403,"Invalid origin");if(method==="OPTIONS"){const h=headers(env,req);h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(null,{status:204,headers:h})}if(method==="POST"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw new HttpError(415,"JSON required");if(url.pathname==="/logout"&&method==="POST"){const sid=cookie(req,SESSION);if(sid)await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await hash(sid)).run();return json(env,req,{ok:true},200,[setCookie(SESSION,"",0)])}if(url.pathname==="/session"&&method==="GET"){const s=await session(env,req);const login=await assertOwner(env,s.token);return json(env,req,{connected:true,login,...await readFeedback(env,s.token)})}if(url.pathname==="/deepseek/runs"&&method==="GET"){const s=await session(env,req);await assertOwner(env,s.token);return json(env,req,{runs:await recentDeepseek(env,s.token)})}if(url.pathname==="/deepseek/dispatch"&&method==="POST"){const s=await session(env,req);await assertOwner(env,s.token);return json(env,req,await dispatchDeepseek(env,req,s.token),202)}if(url.pathname==="/feedback"&&method==="POST"){const s=await session(env,req);await assertOwner(env,s.token);const raw=await req.text();if(raw.length>2048)throw new HttpError(413,"Feedback too large");let event;try{event=normalizeEvent(JSON.parse(raw))}catch{}if(!event)throw new HttpError(400,"Invalid feedback");const c=await github(s.token,issue(env),{method:"POST",body:JSON.stringify({body:JSON.stringify({...event,date:new Date().toISOString()})})});if(key(c.user?.login||"")!==key(env.OWNER))throw new HttpError(502,"Feedback author mismatch");return json(env,req,{ok:true})}throw new HttpError(404,"Not found")}catch(e){const status=e instanceof HttpError?e.status:500;return json(env,req,{error:e instanceof HttpError?e.message:"Authentication service unavailable"},status,status===401?[setCookie(SESSION,"",0)]:[])}}
-export default {fetch:handle};
+export async function handle(req,env,ctx){const url=new URL(req.url),method=req.method;try{if(url.origin!==env.AUTH_ORIGIN)return json(env,req,{error:"Invalid host"},404);if(url.pathname==="/health"&&method==="GET")return json(env,req,{ok:true});if(url.pathname==="/login"&&method==="GET")return await start(env,req);if(url.pathname==="/callback"&&method==="GET")return await callback(env,req,url);if(req.headers.get("Origin")!==env.PORTAL_ORIGIN)throw new HttpError(403,"Invalid origin");if(method==="OPTIONS"){const h=headers(env,req);h.set("Access-Control-Allow-Methods","GET, POST, OPTIONS");h.set("Access-Control-Allow-Headers","Content-Type");return new Response(null,{status:204,headers:h})}if(method==="POST"&&!(req.headers.get("Content-Type")||"").toLowerCase().startsWith("application/json"))throw new HttpError(415,"JSON required");if(url.pathname==="/logout"&&method==="POST"){const sid=cookie(req,SESSION);if(sid)await env.DB.prepare("DELETE FROM sessions WHERE id=?").bind(await hash(sid)).run();return json(env,req,{ok:true},200,[setCookie(SESSION,"",0)])}if(url.pathname==="/session"&&method==="GET"){const s=await session(env,req);return json(env,req,{connected:true,login:s.login,...await readFeedbackFast(env,s.token)})}if(url.pathname==="/deepseek/runs"&&method==="GET"){const s=await session(env,req);return json(env,req,{runs:await recentDeepseek(env,s.token)})}if(url.pathname==="/deepseek/dispatch"&&method==="POST"){const s=await session(env,req);return json(env,req,await dispatchDeepseek(env,req,s.token),202)}if(url.pathname==="/feedback"&&method==="POST"){const s=await session(env,req);const raw=await req.text();if(raw.length>2048)throw new HttpError(413,"Feedback too large");let event;try{event=normalizeEvent(JSON.parse(raw))}catch{}if(!event)throw new HttpError(400,"Invalid feedback");const savedD1=await writeFeedbackD1(env,event);if(savedD1&&typeof ctx?.waitUntil==="function"){ctx.waitUntil(mirrorFeedbackGitHub(env,s.token,event).catch(()=>{}))}else{await mirrorFeedbackGitHub(env,s.token,event)}return json(env,req,{ok:true})}throw new HttpError(404,"Not found")}catch(e){const status=e instanceof HttpError?e.status:500;return json(env,req,{error:e instanceof HttpError?e.message:"Authentication service unavailable"},status,status===401?[setCookie(SESSION,"",0)]:[])}}
+export default {fetch(req,env,ctx){return handle(req,env,ctx)}};

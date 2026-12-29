@@ -1,6 +1,19 @@
 # Persistent owner authentication
 
-Status: implementation staged, not enabled. Existing personal access token login remains available. No credentials are committed.
+Status: deployed and live at `https://auth.zwshao.com` (`config.json` `authBase` enabled). Legacy browser PAT login is retired. No credentials are committed.
+
+## Upgrade: D1-first fast feedback cache
+
+`schema.sql` adds additive `feedback_meta`, `feedback_votes`, and `feedback_follows` tables so `GET /session` and `POST /feedback` serve directly from D1 (~20–50 ms) after a one-time automatic backfill from `Hoptune/astro-ph-feedback#1`, while asynchronously mirroring writes to the private GitHub issue via `ctx.waitUntil()`. From your local `auth/` directory:
+
+```sh
+git pull origin main
+npx wrangler d1 execute astro-ph-auth --remote --file=schema.sql
+sh build-pages.sh
+npx wrangler pages deploy dist --project-name astro-ph-auth --branch main
+```
+
+Existing encrypted sessions are preserved. If the Worker is deployed before the SQL migration runs, it falls back gracefully to direct GitHub issue reads/writes.
 
 ## One-time setup
 
