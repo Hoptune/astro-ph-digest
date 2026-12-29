@@ -90,7 +90,7 @@ def _drive_download_if_exists(parent_id, name, dest):
 def cmd_status(args):
     if not args.no_fetch:
         try:
-            _git("fetch", "origin", "refs/heads/arxiv-ingest")
+            _git("fetch", "origin", "refs/heads/arxiv-ingest:refs/remotes/origin/arxiv-ingest")
         except subprocess.CalledProcessError:
             pass
     reports_idx = json.loads((REPO_ROOT / "reports/index.json").read_text(encoding="utf-8"))
@@ -106,14 +106,16 @@ def cmd_status(args):
                 ingest_dates.append(m.group(1))
     except subprocess.CalledProcessError:
         pass
+    existing_files = {p.stem for p in (REPO_ROOT / "reports").glob("????-??-??.json")}
+    known_reports = indexed_set | existing_files
     ingest_dates = sorted(set(ingest_dates))
-    unindexed_ingest = [d for d in ingest_dates if d not in indexed_set]
+    unindexed_ingest = [d for d in ingest_dates if d not in known_reports]
 
     daily_dates = []
     daily_idx_path = REPO_ROOT / "daily/index.json"
     if daily_idx_path.is_file():
         daily_dates = sorted(set(json.loads(daily_idx_path.read_text(encoding="utf-8")).get("dates", [])))
-    daily_only_unindexed = [d for d in daily_dates if d not in indexed_set and d not in set(ingest_dates)]
+    daily_only_unindexed = [d for d in daily_dates if d not in known_reports and d not in set(ingest_dates)]
 
     out = {
         "latest_indexed_report": indexed[0] if indexed else None,
@@ -237,7 +239,7 @@ def cmd_prepare(args):
     out.mkdir(parents=True, exist_ok=True)
     if not args.no_fetch:
         try:
-            _git("fetch", "origin", "refs/heads/arxiv-ingest")
+            _git("fetch", "origin", "refs/heads/arxiv-ingest:refs/remotes/origin/arxiv-ingest")
         except subprocess.CalledProcessError:
             pass
 
