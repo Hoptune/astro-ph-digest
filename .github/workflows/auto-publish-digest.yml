@@ -47,15 +47,15 @@ jobs:
 
           gh api "repos/Hoptune/astro-ph-digest/pulls/$PR_NUMBER/files?per_page=100" --jq '[.[].filename]' > "$RUNNER_TEMP/changed_files.json"
           git fetch origin "$HEAD_SHA"
-          git show "$HEAD_SHA:reports/$DATE.json" > "$RUNNER_TEMP/pr_report.json"
-          git show "$HEAD_SHA:reports/index.json" > "$RUNNER_TEMP/pr_index.json"
+          git show "$HEAD_SHA:reports/antigravity/$DATE.json" > "$RUNNER_TEMP/pr_report.json"
+          git show "$HEAD_SHA:reports/antigravity/index.json" > "$RUNNER_TEMP/pr_index.json"
 
           python3 digest_tools.py validate-pr \
             --date "$DATE" \
             --changed-files "$RUNNER_TEMP/changed_files.json" \
             --report "$RUNNER_TEMP/pr_report.json" \
             --index "$RUNNER_TEMP/pr_index.json" \
-            --base-index reports/index.json
+            --base-index reports/antigravity/index.json
       - name: Squash-merge validated digest PR, delete branch, and trigger Pages build
         env:
           GH_TOKEN: ${{ github.token }}

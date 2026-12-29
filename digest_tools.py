@@ -114,9 +114,14 @@ def cmd_status(args):
             _git("fetch", "origin", "refs/heads/arxiv-ingest:refs/remotes/origin/arxiv-ingest")
         except subprocess.CalledProcessError:
             pass
+    ag_idx_path = REPO_ROOT / "reports/antigravity/index.json"
+    ag_idx = json.loads(ag_idx_path.read_text(encoding="utf-8")) if ag_idx_path.is_file() else {"dates": []}
+    ag_indexed = sorted(set(ag_idx.get("dates", [])), reverse=True)
+    ag_files = {p.stem for p in (REPO_ROOT / "reports/antigravity").glob("????-??-??.json")} if (REPO_ROOT / "reports/antigravity").is_dir() else set()
+    known_ag = set(ag_indexed) | ag_files
+
     reports_idx = json.loads((REPO_ROOT / "reports/index.json").read_text(encoding="utf-8"))
-    indexed = sorted(set(reports_idx.get("dates", [])), reverse=True)
-    indexed_set = set(indexed)
+    legacy_indexed = sorted(set(reports_idx.get("dates", [])), reverse=True)
 
     ingest_dates = []
     try:
@@ -127,20 +132,20 @@ def cmd_status(args):
                 ingest_dates.append(m.group(1))
     except subprocess.CalledProcessError:
         pass
-    existing_files = {p.stem for p in (REPO_ROOT / "reports").glob("????-??-??.json")}
-    known_reports = indexed_set | existing_files
     ingest_dates = sorted(set(ingest_dates))
-    unindexed_ingest = [d for d in ingest_dates if d not in known_reports]
+    unindexed_ingest = [d for d in ingest_dates if d not in known_ag]
 
     daily_dates = []
     daily_idx_path = REPO_ROOT / "daily/index.json"
     if daily_idx_path.is_file():
         daily_dates = sorted(set(json.loads(daily_idx_path.read_text(encoding="utf-8")).get("dates", [])))
-    daily_only_unindexed = [d for d in daily_dates if d not in known_reports and d not in set(ingest_dates)]
+    daily_only_unindexed = [d for d in daily_dates if d not in known_ag and d not in set(ingest_dates)]
 
     out = {
-        "latest_indexed_report": indexed[0] if indexed else None,
-        "indexed_count": len(indexed),
+        "latest_antigravity_report": ag_indexed[0] if ag_indexed else None,
+        "antigravity_count": len(ag_indexed),
+        "latest_legacy_report": legacy_indexed[0] if legacy_indexed else None,
+        "legacy_count": len(legacy_indexed),
         "latest_arxiv_ingest": ingest_dates[-1] if ingest_dates else None,
         "unindexed_arxiv_ingest_dates": unindexed_ingest,
         "daily_only_unindexed_dates": daily_only_unindexed,
@@ -228,7 +233,7 @@ def _load_daily_fallback(date):
 
 def _build_history(exclude_date):
     by_id = {}
-    for folder in ("daily", "reports"):
+    for folder in ("daily", "reports", "reports/antigravity"):
         base = REPO_ROOT / folder
         if not base.is_dir():
             continue
@@ -502,18 +507,17 @@ def cmd_validate(args):
 
 def validate_pr_submission(date, changed_files, report, pr_index, base_index, meta, in_scope):
     require(dt.date.fromisoformat(date).isoformat() == date, "Invalid digest date")
-    expected_report = f"reports/{date}.json"
-    allowed = {expected_report, "reports/index.json"}
+    expected_report = f"reports/antigravity/{date}.json"
+    expected_index = "reports/antigravity/index.json"
+    allowed = {expected_report, expected_index}
     files = list(changed_files)
     require(files and set(files) <= allowed and expected_report in files, f"Disallowed or missing changed files: {files}")
-    if "reports/index.json" in files:
+    if expected_index in files:
         base_dates = set(base_index.get("dates", []))
         new_dates = pr_index.get("dates")
         require(isinstance(new_dates, list) and len(new_dates) == len(set(new_dates)), "Duplicate or invalid index dates")
         require(new_dates == sorted(new_dates, reverse=True), "Index dates not sorted descending")
         require(base_dates <= set(new_dates) and date in set(new_dates), "Index must preserve all existing dates and include target date")
-        providers = pr_index.get("providers", {})
-        require(isinstance(providers, dict) and providers.get(date) == "antigravity", "Index providers map must label date as antigravity")
     return validate_canonical_report(meta, in_scope, report)
 
 
@@ -539,17 +543,27 @@ def cmd_validate_pr(args):
 def cmd_update_index(args):
     date = args.date
     require(dt.date.fromisoformat(date).isoformat() == date, "Use YYYY-MM-DD")
-    report_path = REPO_ROOT / "reports" / f"{date}.json"
-    require(report_path.is_file(), f"Missing report {report_path}")
-    idx_path = REPO_ROOT / "reports/index.json"
-    idx = json.loads(idx_path.read_text(encoding="utf-8"))
-    dates = sorted(set(idx.get("dates", [])) | {date}, reverse=True)
-    providers = dict(idx.get("providers", {})) if isinstance(idx.get("providers"), dict) else {}
-    if args.provider:
-        providers[date] = args.provider
-    updated = {"dates": dates}
-    if providers:
-        updated["providers"] = {d: providers[d] for d in sorted(providers, reverse=True) if d in set(dates)}
+    if args.provider == "antigravity":
+        report_dir = REPO_ROOT / "reports" / "antigravity"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        report_path = report_dir / f"{date}.json"
+        require(report_path.is_file(), f"Missing report {report_path}")
+        idx_path = report_dir / "index.json"
+        idx = json.loads(idx_path.read_text(encoding="utf-8")) if idx_path.is_file() else {"dates": []}
+        dates = sorted(set(idx.get("dates", [])) | {date}, reverse=True)
+        updated = {"dates": dates}
+    else:
+        report_path = REPO_ROOT / "reports" / f"{date}.json"
+        require(report_path.is_file(), f"Missing report {report_path}")
+        idx_path = REPO_ROOT / "reports/index.json"
+        idx = json.loads(idx_path.read_text(encoding="utf-8"))
+        dates = sorted(set(idx.get("dates", [])) | {date}, reverse=True)
+        providers = dict(idx.get("providers", {})) if isinstance(idx.get("providers"), dict) else {}
+        if args.provider:
+            providers[date] = args.provider
+        updated = {"dates": dates}
+        if providers:
+            updated["providers"] = {d: providers[d] for d in sorted(providers, reverse=True) if d in set(dates)}
     idx_path.write_text(json.dumps(updated, indent=2) + "\n", encoding="utf-8")
     readback = json.loads(idx_path.read_text(encoding="utf-8"))
     require(readback == updated, "Index readback failed")

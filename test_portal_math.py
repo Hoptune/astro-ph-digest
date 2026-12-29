@@ -48,6 +48,7 @@ def main():
             page.route(archive_url+"2026-11-25/deepseek-flash/12345.json",lambda route:route.fulfill(json=sample))
             # Keep the historical math fixture independent of current announcements.
             page.route("**/daily/index.json",lambda route:route.fulfill(json={"dates":[]}))
+            page.route("**/reports/antigravity/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-11-26"]}))
             import json
             report=json.loads((Path(__file__).resolve().parent/"reports/2026-11-26.json").read_text())
@@ -225,13 +226,20 @@ def main():
             expect(page.locator("#account-button")).to_have_text("Sign in with GitHub",timeout=20000)
             expect(page.locator(".owner-actions")).to_have_count(0)
             print("Account status, session restoration and signed-out controls verified with mock API")
-            # Antigravity canonical provider label check.
-            page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-12-25"],"providers":{"2026-12-25":"antigravity"}}))
-            page.route("**/reports/2026-12-25.json",lambda route:route.fulfill(json={"date":"2026-12-25","provider":"antigravity","summary":"Antigravity digest summary","highlights":[],"papers":[{"id":"2612.00002","title":"Antigravity paper","authors":["A. Author"],"abstract":"Test abstract","narrative":"Test brief","score":8.5,"section":"Cosmology & Galaxies"}]}))
+            # Side-by-side Antigravity (Gemini) vs ChatGPT comparison on the same date.
+            page.route("**/reports/antigravity/index.json",lambda route:route.fulfill(json={"dates":["2026-12-24"]}))
+            page.route("**/reports/antigravity/2026-12-24.json",lambda route:route.fulfill(json={"date":"2026-12-24","provider":"antigravity","summary":"Antigravity Gemini comparison summary","highlights":[],"papers":[{"id":"2612.00002","title":"Antigravity paper","authors":["A. Author"],"abstract":"Test abstract","narrative":"Test brief","score":8.5,"section":"Cosmology & Galaxies"}]}))
+            page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":["2026-12-24"]}))
+            page.route("**/reports/2026-12-24.json",lambda route:route.fulfill(json={"date":"2026-12-24","provider":"gpt","summary":"ChatGPT comparison summary","highlights":[],"papers":[{"id":"2612.00003","title":"ChatGPT paper","authors":["B. Author"],"abstract":"Test abstract","narrative":"Test brief","score":7.9,"section":"Cosmology & Galaxies"}]}))
             page.reload(wait_until="load")
-            expect(page.locator("#provider option[value=gpt]")).to_have_text("Antigravity")
-            expect(page.locator("#summary")).to_contain_text("Antigravity")
+            expect(page.locator("#provider")).to_have_value("antigravity")
+            expect(page.locator("#provider option[value=antigravity]")).to_have_text("Antigravity (Gemini)")
+            expect(page.locator("#provider option[value=gpt]")).to_have_text("ChatGPT")
+            expect(page.locator("#summary")).to_contain_text("Antigravity Gemini comparison summary")
+            page.locator("#provider").select_option("gpt")
+            expect(page.locator("#summary")).to_contain_text("ChatGPT comparison summary")
             # Empty indexes: public readers see no disabled filters; owners can still generate.
+            page.route("**/reports/antigravity/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route("**/reports/index.json",lambda route:route.fulfill(json={"dates":[]}))
             page.route(archive_url+"index.json",lambda route:route.fulfill(json={"version":1,"reports":[]}))
             page.reload(wait_until="load")
