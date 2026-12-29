@@ -114,10 +114,10 @@ class DigestToolsTests(unittest.TestCase):
     def test_validate_pr_submission_gates(self):
         rep = self._valid_report()
         base_idx = {"dates": ["2026-12-24"]}
-        pr_idx = {"dates": ["2026-12-25", "2026-12-24"], "providers": {"2026-12-25": "antigravity"}}
+        pr_idx = {"dates": ["2026-12-25", "2026-12-24"]}
         diag = validate_pr_submission(
             "2026-12-25",
-            ["reports/2026-12-25.json", "reports/index.json"],
+            ["reports/antigravity/2026-12-25.json", "reports/antigravity/index.json"],
             rep,
             pr_idx,
             base_idx,
@@ -125,35 +125,34 @@ class DigestToolsTests(unittest.TestCase):
             self.in_scope,
         )
         self.assertEqual(diag["accepted_narratives"], 2)
-        # Rejects any PR touching code or workflow files.
+        # Rejects any PR touching code, workflow, or legacy ChatGPT report files.
         with self.assertRaisesRegex(ValueError, "Disallowed"):
             validate_pr_submission(
                 "2026-12-25",
-                ["reports/2026-12-25.json", "reports/index.json", "app.js"],
+                ["reports/antigravity/2026-12-25.json", "reports/antigravity/index.json", "app.js"],
                 rep,
                 pr_idx,
                 base_idx,
                 self.meta,
                 self.in_scope,
             )
-        # Rejects dropping historical dates from reports/index.json.
-        with self.assertRaisesRegex(ValueError, "preserve all existing dates"):
+        with self.assertRaisesRegex(ValueError, "Disallowed"):
             validate_pr_submission(
                 "2026-12-25",
                 ["reports/2026-12-25.json", "reports/index.json"],
                 rep,
-                {"dates": ["2026-12-25"], "providers": {"2026-12-25": "antigravity"}},
+                pr_idx,
                 base_idx,
                 self.meta,
                 self.in_scope,
             )
-        # Rejects missing antigravity provider label.
-        with self.assertRaisesRegex(ValueError, "label date as antigravity"):
+        # Rejects dropping historical dates from reports/antigravity/index.json.
+        with self.assertRaisesRegex(ValueError, "preserve all existing dates"):
             validate_pr_submission(
                 "2026-12-25",
-                ["reports/2026-12-25.json", "reports/index.json"],
+                ["reports/antigravity/2026-12-25.json", "reports/antigravity/index.json"],
                 rep,
-                {"dates": ["2026-12-25", "2026-12-24"]},
+                {"dates": ["2026-12-25"]},
                 base_idx,
                 self.meta,
                 self.in_scope,
