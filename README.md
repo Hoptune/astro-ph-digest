@@ -14,7 +14,7 @@ See [PROJECT_SPEC.md](PROJECT_SPEC.md) for the single authoritative project spec
    - Screens every aggregate `astro-ph` new & cross-list abstract under Editorial Contract v2.0 (core priorities + uncapped parity for influential, accessible cross-field standouts).
    - Incorporates owner private feedback from `Hoptune/astro-ph-feedback#1` and SPECTER2 embeddings (`allenai/specter2_base` + `proximity` adapter, cached privately in Google Drive `astroph-digest/state/`).
    - Performs official arXiv HTML/PDF full-text review for the top 5% Featured tier (`ceil(0.05 × N)`).
-   - Publishes validated reports to `reports/YYYY-MM-DD.json` (`"provider": "antigravity"`) and indexes them in `reports/index.json` (historical Nov–Dec 2026 reports retain the `ChatGPT` label).
+   - Publishes validated reports to `reports/YYYY-MM-DD.json` (`"provider": "antigravity"`) and indexes them in `reports/index.json` via a `digest/YYYY-MM-DD` pull request that `.github/workflows/auto-publish-digest.yml` automatically validates, squash-merges into `main`, cleans up, and deploys via GitHub Pages (historical Nov–Dec 2026 reports retain the `ChatGPT` label).
    - Archives private ML state (`state/`) and offline reading copies + featured PDFs (`digests/YYYY-MM-DD/`) to Google Drive `astroph-digest/`.
 3. **Optional DeepSeek alternative (manual only):**
    - Dispatched on demand by the owner from the portal's `Generate digest` modal or Actions → `Generate DeepSeek alternative digest` (`deepseek-flash` / `deepseek-v4-pro`, secret `DEEPSEEK_API_KEY`).

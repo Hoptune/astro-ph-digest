@@ -500,6 +500,42 @@ def cmd_validate(args):
     print(json.dumps({"valid": True, "date": report["date"], "papers": len(report["papers"]), "featured": featured_count(len(report["papers"])), "diagnostics": diagnostics}, indent=2))
 
 
+def validate_pr_submission(date, changed_files, report, pr_index, base_index, meta, in_scope):
+    require(dt.date.fromisoformat(date).isoformat() == date, "Invalid digest date")
+    expected_report = f"reports/{date}.json"
+    allowed = {expected_report, "reports/index.json"}
+    files = list(changed_files)
+    require(files and set(files) <= allowed and expected_report in files, f"Disallowed or missing changed files: {files}")
+    if "reports/index.json" in files:
+        base_dates = set(base_index.get("dates", []))
+        new_dates = pr_index.get("dates")
+        require(isinstance(new_dates, list) and len(new_dates) == len(set(new_dates)), "Duplicate or invalid index dates")
+        require(new_dates == sorted(new_dates, reverse=True), "Index dates not sorted descending")
+        require(base_dates <= set(new_dates) and date in set(new_dates), "Index must preserve all existing dates and include target date")
+        providers = pr_index.get("providers", {})
+        require(isinstance(providers, dict) and providers.get(date) == "antigravity", "Index providers map must label date as antigravity")
+    return validate_canonical_report(meta, in_scope, report)
+
+
+def cmd_validate_pr(args):
+    date = args.date
+    if not args.no_fetch:
+        try:
+            _git("fetch", "origin", "refs/heads/arxiv-ingest:refs/remotes/origin/arxiv-ingest")
+        except subprocess.CalledProcessError:
+            pass
+    try:
+        meta, in_scope = _load_ingest_from_git(date)
+    except Exception:
+        meta, in_scope = _load_daily_fallback(date)
+    changed = json.loads(Path(args.changed_files).read_text(encoding="utf-8"))
+    report = json.loads(Path(args.report).read_text(encoding="utf-8"))
+    pr_index = json.loads(Path(args.index).read_text(encoding="utf-8"))
+    base_index = json.loads(Path(args.base_index).read_text(encoding="utf-8"))
+    diagnostics = validate_pr_submission(date, changed, report, pr_index, base_index, meta, in_scope)
+    print(json.dumps({"valid": True, "date": date, "papers": len(report["papers"]), "diagnostics": diagnostics}, indent=2))
+
+
 def cmd_update_index(args):
     date = args.date
     require(dt.date.fromisoformat(date).isoformat() == date, "Use YYYY-MM-DD")
@@ -659,6 +695,15 @@ def main():
     p_va.add_argument("--report", required=True)
     p_va.add_argument("--stamp-diagnostics", action="store_true")
     p_va.set_defaults(func=cmd_validate)
+
+    p_vp = sub.add_parser("validate-pr")
+    p_vp.add_argument("--date", required=True)
+    p_vp.add_argument("--changed-files", required=True)
+    p_vp.add_argument("--report", required=True)
+    p_vp.add_argument("--index", required=True)
+    p_vp.add_argument("--base-index", required=True)
+    p_vp.add_argument("--no-fetch", action="store_true")
+    p_vp.set_defaults(func=cmd_validate_pr)
 
     p_ix = sub.add_parser("update-index")
     p_ix.add_argument("--date", required=True)
