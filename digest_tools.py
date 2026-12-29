@@ -63,8 +63,16 @@ def _drive_find_or_mkdir(parent_id, name):
         if item.get("name") == name and item.get("mimeType") == "application/vnd.google-apps.folder":
             return item["id"]
     raw = _gdrive("mutate", "mkdir", name, "--parent", parent_id, "--json")
-    data = json.loads(raw)
-    return data["id"]
+    try:
+        data = json.loads(raw)
+        if isinstance(data, dict) and data.get("id"):
+            return data["id"]
+    except ValueError:
+        pass
+    for item in _drive_ls(parent_id):
+        if item.get("name") == name and item.get("mimeType") == "application/vnd.google-apps.folder":
+            return item["id"]
+    raise RuntimeError(f"Failed to create Drive folder {name}")
 
 
 def _drive_upsert_file(parent_id, local_path, remote_name=None):
@@ -74,9 +82,22 @@ def _drive_upsert_file(parent_id, local_path, remote_name=None):
     if existing:
         _gdrive("mutate", "update", existing["id"], str(local_path))
         return existing["id"]
-    raw = _gdrive("mutate", "upload", str(local_path), "--parent", parent_id, "--json")
-    data = json.loads(raw)
-    return data.get("id")
+    upload_path = local_path
+    staged = None
+    if local_path.name != target_name:
+        staged = local_path.parent / target_name
+        shutil.copy2(local_path, staged)
+        upload_path = staged
+    try:
+        raw = _gdrive("mutate", "upload", str(upload_path), "--parent", parent_id, "--json")
+        try:
+            data = json.loads(raw)
+            return data.get("id") if isinstance(data, dict) else None
+        except ValueError:
+            return None
+    finally:
+        if staged is not None and staged.exists():
+            staged.unlink()
 
 
 def _drive_download_if_exists(parent_id, name, dest):
